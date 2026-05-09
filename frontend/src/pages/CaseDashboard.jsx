@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import FileAttachmentModal from '../components/FileAttachmentModal';
 import PDFExportModal from '../components/PDFExportModal';
@@ -17,6 +17,10 @@ export default function CaseDashboard() {
   const [expandedSteps, setExpandedSteps] = useState({});
   const [chatInput, setChatInput] = useState('');
   const [messages, setMessages] = useState([]);
+  const [wikiEntries, setWikiEntries] = useState([]);
+  const [expandedSources, setExpandedSources] = useState({});
+  const chatEndRef = useRef(null);
+
 
   // Suggestions state
   const [suggestions, setSuggestions] = useState(null);
@@ -39,11 +43,28 @@ export default function CaseDashboard() {
       
       if (caseRes.queries && caseRes.queries.length > 0) {
         const msgs = [];
+        const allWikiIds = new Set();
         caseRes.queries.forEach(q => {
           msgs.push({ role: 'user', content: q.user_query });
-          msgs.push({ role: 'assistant', content: q.llm_response });
+          // Parse stored LLM response for enriched data
+          let parsed = null;
+          try { parsed = JSON.parse(q.llm_response); } catch (_) {}
+          const sources = parsed?.sources_cited || [];
+          const confidence = parsed?.confidence_score || 0;
+          const wikiIds = parsed?.wiki_entries_used || [];
+          wikiIds.forEach(id => allWikiIds.add(id));
+          msgs.push({
+            role: 'assistant',
+            content: parsed ? JSON.stringify(parsed) : (q.llm_response || ''),
+            sources_cited: sources,
+            confidence_score: confidence,
+          });
         });
         setMessages(msgs);
+        // Fetch wiki entries used in this case
+        if (allWikiIds.size > 0) {
+          fetchWikiEntries([...allWikiIds]);
+        }
       }
 
       return caseRes;
@@ -53,6 +74,18 @@ export default function CaseDashboard() {
       setLoading(false);
     }
   };
+
+  const fetchWikiEntries = async (ids) => {
+    try {
+      const entries = await Promise.all(
+        ids.slice(0, 5).map(eid => api.get(`/wiki/entries/${eid}`).catch(() => null))
+      );
+      setWikiEntries(entries.filter(Boolean));
+    } catch (e) {
+      console.error('Wiki entries fetch failed', e);
+    }
+  };
+
 
   useEffect(() => {
     fetchData().then((caseRes) => {
@@ -89,8 +122,10 @@ export default function CaseDashboard() {
 
   const sendQuery = async (text) => {
     const userMsg = { role: 'user', content: text };
-    const assistantMsg = { role: 'assistant', content: '' };
+    const assistantMsg = { role: 'assistant', content: '', sources_cited: [], confidence_score: 0 };
     setMessages(prev => [...prev, userMsg, assistantMsg]);
+
+    let rawAccumulated = '';
 
     try {
       await streamRequest('/query', {
@@ -101,14 +136,39 @@ export default function CaseDashboard() {
           case_id: id
         })
       }, (chunk) => {
+        rawAccumulated += chunk;
         setMessages(prev => {
           const newMsgs = [...prev];
-          newMsgs[newMsgs.length - 1].content += chunk;
+          newMsgs[newMsgs.length - 1].content = rawAccumulated;
           return newMsgs;
         });
       }, (metadata) => {
         console.log("Stream Metadata:", metadata);
       });
+
+      // Parse metadata from stream chunks if present
+      const lines = rawAccumulated.split('\n');
+      for (const line of lines) {
+        if (line.trim().startsWith('{')) {
+          try {
+            const parsed = JSON.parse(line);
+            if (parsed.__metadata__) {
+              setMessages(prev => {
+                const newMsgs = [...prev];
+                const last = newMsgs[newMsgs.length - 1];
+                last.sources_cited = parsed.sources_cited || [];
+                last.confidence_score = parsed.confidence_score || 0;
+                return newMsgs;
+              });
+              if (parsed.wiki_entries_used?.length > 0) {
+                fetchWikiEntries(parsed.wiki_entries_used);
+              }
+            }
+          } catch (e) {
+            // Not a metadata chunk or partial JSON
+          }
+        }
+      }
       
       // Refresh case to get updated grievance_type and timeline
       await fetchData();
@@ -121,6 +181,7 @@ export default function CaseDashboard() {
       });
     }
   };
+
 
   const handleUpdateName = async () => {
     try {
@@ -186,8 +247,37 @@ export default function CaseDashboard() {
     setExpandedSteps(prev => ({ ...prev, [stepId]: !prev[stepId] }));
   };
 
+  const toggleSources = (idx) => {
+    setExpandedSources(prev => ({ ...prev, [idx]: !prev[idx] }));
+  };
+
+  // Helper: render assistant message text extracting readable content
+  const renderAssistantContent = (content) => {
+    if (!content || content === '...') return <span className="opacity-50 animate-pulse">Thinking…</span>;
+    try {
+      const parsed = JSON.parse(content);
+      const parts = [];
+      if (parsed.summary) parts.push(parsed.summary);
+      if (parsed.rights_identified?.length) {
+        parts.push(`Rights identified: ${parsed.rights_identified.join(', ')}`);
+      }
+      if (parsed.legal_basis?.length) {
+        const bases = parsed.legal_basis.map(b => `${b.law}${b.section ? ` §${b.section}` : ''}`).join('; ');
+        parts.push(`Legal basis: ${bases}`);
+      }
+      if (parsed.enforcement_steps?.length) {
+        const stepTexts = parsed.enforcement_steps.map(s => typeof s === 'object' ? (s.action || s.step || JSON.stringify(s)) : s);
+        parts.push(`Next steps: ${stepTexts.join(' → ')}`);
+      }
+      return parts.length > 0 ? parts.join('\n\n') : content;
+    } catch (_) {
+      return content;
+    }
+  };
+
   if (loading) return <div className="flex-1 flex items-center justify-center"><div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div></div>;
   if (!caseData) return <div className="p-xl text-center">Case not found.</div>;
+
 
   const enforcement = caseData.enforcement;
 
@@ -255,18 +345,62 @@ export default function CaseDashboard() {
               <span className="w-2 h-2 rounded-full bg-tertiary-container"></span> Online
             </div>
           </div>
-          <div className="flex flex-col gap-md mb-md flex-1 overflow-y-auto max-h-[500px] pr-sm">
+          <div className="flex flex-col gap-md mb-md flex-1 overflow-y-auto max-h-[500px] pr-sm" ref={chatEndRef}>
             {messages.map((msg, idx) => (
               <div key={idx} className={`flex items-start gap-sm ${msg.role === 'user' ? 'flex-row-reverse' : ''}`}>
                 <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 shadow-[inset_2px_2px_4px_rgba(0,0,0,0.1)] ${msg.role === 'user' ? 'bg-secondary-container text-on-secondary-container' : 'bg-primary-container text-on-primary-container'}`}>
                   <span className="material-symbols-outlined text-[18px]">{msg.role === 'user' ? 'person' : 'smart_toy'}</span>
                 </div>
-                <div className={`p-sm rounded-2xl shadow-[4px_4px_8px_#E3DED1,-4px_-4px_8px_#FFFFFF] ${msg.role === 'user' ? 'bg-primary text-on-primary rounded-tr-none' : 'bg-surface-container-high text-on-surface rounded-tl-none'}`}>
-                  <p className="font-body-md whitespace-pre-wrap">{msg.content || '...'}</p>
+                <div className={`p-sm rounded-2xl shadow-[4px_4px_8px_#E3DED1,-4px_-4px_8px_#FFFFFF] max-w-[80%] ${msg.role === 'user' ? 'bg-primary text-on-primary rounded-tr-none' : 'bg-surface-container-high text-on-surface rounded-tl-none'}`}>
+                  <p className="font-body-md whitespace-pre-wrap">{msg.role === 'assistant' ? renderAssistantContent(msg.content) : (msg.content || '...')}</p>
+                  
+                  {/* Confidence score indicator */}
+                  {msg.role === 'assistant' && msg.confidence_score > 0 && (
+                    <div className="mt-xs flex items-center gap-xs">
+                      <div className="h-1 flex-1 bg-surface-variant rounded-full overflow-hidden">
+                        <div
+                          className={`h-full rounded-full transition-all ${
+                            msg.confidence_score >= 0.7 ? 'bg-tertiary' :
+                            msg.confidence_score >= 0.4 ? 'bg-secondary' : 'bg-error'
+                          }`}
+                          style={{ width: `${Math.round(msg.confidence_score * 100)}%` }}
+                        />
+                      </div>
+                      <span className="text-[10px] font-label-caps text-on-surface-variant opacity-60">
+                        {Math.round(msg.confidence_score * 100)}% confidence
+                      </span>
+                    </div>
+                  )}
+
+                  {/* Sources collapsible */}
+                  {msg.role === 'assistant' && msg.sources_cited?.length > 0 && (
+                    <div className="mt-sm">
+                      <button
+                        className="flex items-center gap-xs text-[11px] text-on-surface-variant hover:text-primary transition-colors font-label-caps"
+                        onClick={() => toggleSources(idx)}
+                      >
+                        <span className="material-symbols-outlined text-[14px]">
+                          {expandedSources[idx] ? 'expand_less' : 'expand_more'}
+                        </span>
+                        {msg.sources_cited.length} source{msg.sources_cited.length > 1 ? 's' : ''} cited
+                      </button>
+                      {expandedSources[idx] && (
+                        <div className="mt-xs space-y-1">
+                          {msg.sources_cited.map((s, si) => (
+                            <div key={si} className="flex items-start gap-xs text-[11px] text-on-surface-variant bg-surface-variant/20 rounded px-xs py-1">
+                              <span className="material-symbols-outlined text-[12px] mt-px text-primary flex-shrink-0">gavel</span>
+                              <span>{s.source_law}{s.section_ref ? ` §${s.section_ref}` : ''}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
               </div>
             ))}
           </div>
+
           <div className="flex items-center gap-sm mt-auto pt-sm border-t border-surface-variant">
             <button 
               className="text-on-surface-variant hover:text-primary transition-colors p-xs rounded-full hover:bg-surface-container-highest flex items-center justify-center shadow-[inset_2px_2px_4px_#E3DED1]"
@@ -372,6 +506,61 @@ export default function CaseDashboard() {
           )}
         </section>
 
+        {/* Complaint Drafts Section */}
+        {caseData?.drafts && caseData.drafts.length > 0 && (
+          <section className="bg-surface rounded-xl p-lg shadow-[16px_16px_32px_#E3DED1,-16px_-16px_32px_#FFFFFF]">
+            <h3 className="font-h3 text-h3 text-primary mb-md flex items-center gap-sm">
+              <span className="material-symbols-outlined">edit_document</span> Complaint Drafts
+            </h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-md">
+              {caseData.drafts.map((draft, idx) => (
+                <div key={idx} className="bg-surface-container-lowest border border-outline-variant rounded-xl p-md flex flex-col shadow-sm">
+                  <div className="flex justify-between items-start mb-sm">
+                    <span className={`px-xs py-1 rounded text-xs font-bold uppercase tracking-wider ${draft.status === 'finalized' ? 'bg-tertiary-container text-tertiary' : draft.status === 'sent' ? 'bg-secondary-container text-secondary' : 'bg-primary-container text-primary'}`}>
+                      {draft.status}
+                    </span>
+                    <span className="text-xs text-on-surface-variant">{new Date(draft.created_at).toLocaleDateString()}</span>
+                  </div>
+                  <h4 className="font-bold text-on-surface mb-xs">{draft.template_name}</h4>
+                  <p className="text-sm text-on-surface-variant mb-md flex-1">To: {draft.authority_name}</p>
+                  {draft.status === 'incomplete' || draft.status === 'draft' ? (
+                    <button 
+                      className="text-primary text-sm font-bold text-left hover:underline"
+                      onClick={() => setActiveDraftTemplate(draft.template_id)}
+                    >
+                      Continue Drafting &rarr;
+                    </button>
+                  ) : (
+                    <div className="flex items-center gap-sm">
+                      <button 
+                        className="text-primary text-sm font-bold hover:underline"
+                        onClick={() => setActiveDraftTemplate(draft.template_id)}
+                      >
+                        View Letter
+                      </button>
+                      {draft.status === 'finalized' && (
+                        <button 
+                          className="text-secondary text-sm font-bold hover:underline ml-auto"
+                          onClick={async () => {
+                            try {
+                              await api.patch(`/cases/${id}/drafts/${draft.draft_id}/status`, { status: 'sent' });
+                              fetchData();
+                            } catch (e) {
+                              console.error(e);
+                            }
+                          }}
+                        >
+                          Mark as Sent
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
       </div>
 
       <aside className="w-full md:w-80 flex-shrink-0">
@@ -443,6 +632,35 @@ export default function CaseDashboard() {
           </div>
         )}
         
+        {/* Legal Review Panel — populated from Phase 5 wiki entries */}
+        {wikiEntries.length > 0 && (
+          <div className="bg-surface rounded-xl p-lg shadow-[16px_16px_32px_#E3DED1,-16px_-16px_32px_#FFFFFF] mt-lg">
+            <h3 className="font-h3 text-h3 text-primary mb-md flex items-center gap-sm">
+              <span className="material-symbols-outlined text-secondary">auto_stories</span> Legal Review
+            </h3>
+            <p className="text-[11px] font-label-caps text-on-surface-variant mb-md">AI-synthesized legal context used in this case</p>
+            <div className="flex flex-col gap-sm">
+              {wikiEntries.map((entry, idx) => (
+                <div key={idx} className="bg-surface-container-lowest rounded-lg p-sm shadow-[inset_2px_2px_4px_#E3DED1] border border-outline-variant/20">
+                  <p className="font-body-lg text-on-surface font-medium text-sm mb-xs">{entry.title}</p>
+                  <p className="text-[11px] text-on-surface-variant line-clamp-3">{entry.content}</p>
+                  <div className="flex items-center gap-xs mt-xs">
+                    <div className="h-1 w-12 bg-surface-variant rounded-full overflow-hidden">
+                      <div
+                        className="h-full bg-secondary rounded-full"
+                        style={{ width: `${Math.round((entry.confidence_score || 0) * 100)}%` }}
+                      />
+                    </div>
+                    <span className="text-[10px] text-on-surface-variant font-label-caps">
+                      {Math.round((entry.confidence_score || 0) * 100)}% conf
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
         <div className="bg-surface rounded-xl p-lg shadow-[16px_16px_32px_#E3DED1,-16px_-16px_32px_#FFFFFF] mt-lg">
            <h3 className="font-h3 text-h3 text-primary mb-md">Timeline</h3>
            <div className="relative">
@@ -482,7 +700,7 @@ export default function CaseDashboard() {
         </div>
       )}
       {showFileModal && <FileAttachmentModal onClose={() => setShowFileModal(false)} />}
-      {showExportModal && <PDFExportModal onClose={() => setShowExportModal(false)} />}
+      {showExportModal && <PDFExportModal caseId={id} onClose={() => setShowExportModal(false)} />}
     </div>
   );
 }

@@ -13,3 +13,16 @@ python-multipart
 httpx
 pyjwt
 cryptography
+
+# Phase 5 — RAG pipeline
+qdrant-client[async]
+pgvector
+langgraph
+langchain-core
+spacy
+pymupdf4llm
+docling
+firecrawl-py
+
+# WeasyPrint (Phase 4 PDF export)
+weasyprint

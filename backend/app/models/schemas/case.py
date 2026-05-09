@@ -51,7 +51,8 @@ class CaseDetailResponse(BaseModel):
     queries: List[QueryLogResponse] = []
     enforcement: Optional[EnforcementPathwayResponse] = None
     suggested_actions: Optional[SuggestionResponse] = None
-    drafts: List[str] = [] # Placeholder for Phase 3
+    drafts: List[dict] = [] # Updated for Phase 3
+    attachments: List[dict] = [] # Updated for Phase 4
     wiki_entries: List[str] = [] # Placeholder for Phase 5
 
 class TimelineEventResponse(BaseModel):

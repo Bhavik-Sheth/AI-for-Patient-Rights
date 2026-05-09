@@ -104,4 +104,33 @@ export const api = {
     if (!response.ok) throw new Error('PATCH request failed');
     return response.json();
   },
+  delete: async (endpoint) => {
+    const headers = await getHeaders();
+    const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+      method: 'DELETE',
+      headers,
+    });
+    if (!response.ok) throw new Error('DELETE request failed');
+    // Usually 204 No Content for delete, handle empty response gracefully
+    return response.status === 204 ? null : response.json().catch(() => null);
+  },
+  // Multipart form-data upload (for /ingest)
+  postForm: async (endpoint, formData) => {
+    // Don't set Content-Type — browser sets it with boundary automatically
+    const authHeaders = {};
+    if (authTokenGetter) {
+      const token = await authTokenGetter();
+      if (token) authHeaders['Authorization'] = `Bearer ${token}`;
+    }
+    const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+      method: 'POST',
+      headers: authHeaders,
+      body: formData,
+    });
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(errorData.detail || 'Upload failed');
+    }
+    return response.json();
+  },
 };

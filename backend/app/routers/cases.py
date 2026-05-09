@@ -90,6 +90,49 @@ async def get_case(case_id: str, user: UserAuth = Depends(require_auth), db: Asy
             suggested_actions=latest_suggestion.suggested_actions,
             generated_at=latest_suggestion.generated_at
         )
+
+    # Fetch complaint drafts
+    from app.models.db.complaint_draft import ComplaintDraft
+    from app.services.template_service import TemplateService
+    
+    drafts_result = await db.execute(
+        select(ComplaintDraft)
+        .filter(ComplaintDraft.case_id == case_id, ComplaintDraft.deleted == False)
+        .order_by(desc(ComplaintDraft.created_at))
+    )
+    drafts = drafts_result.scalars().all()
+    
+    draft_summaries = []
+    for d in drafts:
+        t = await TemplateService.get_template(db, d.template_id)
+        draft_summaries.append({
+            "draft_id": d.draft_id,
+            "template_name": t.template_name if t else "Unknown Template",
+            "authority_name": t.authority_name if t else "Unknown Authority",
+            "status": d.status,
+            "created_at": d.created_at
+        })
+
+    # Fetch attachments
+    from app.models.db.case_attachment import CaseAttachment
+    
+    attachments_result = await db.execute(
+        select(CaseAttachment)
+        .filter(CaseAttachment.case_id == case_id, CaseAttachment.deleted == False, CaseAttachment.upload_confirmed == True)
+        .order_by(desc(CaseAttachment.created_at))
+    )
+    attachments = attachments_result.scalars().all()
+    
+    attachment_summaries = []
+    for a in attachments:
+        attachment_summaries.append({
+            "attachment_id": a.id,
+            "original_filename": a.original_filename,
+            "file_type": a.file_type,
+            "file_size_bytes": a.file_size_bytes,
+            "notes": a.notes,
+            "created_at": a.created_at
+        })
     
     response = CaseDetailResponse(
         case_id=case.case_id,
@@ -109,7 +152,9 @@ async def get_case(case_id: str, user: UserAuth = Depends(require_auth), db: Asy
             ) for q in queries
         ],
         enforcement=enforcement_data,
-        suggested_actions=suggestion_data
+        suggested_actions=suggestion_data,
+        drafts=draft_summaries,
+        attachments=attachment_summaries
     )
     return response
 

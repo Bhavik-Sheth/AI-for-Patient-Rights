@@ -11,7 +11,7 @@ services:
       - minio
 
   postgres:
-    image: postgres:16
+    image: pgvector/pgvector:pg16
     environment:
       POSTGRES_DB: nyayaswasth
       POSTGRES_USER: nyaya
@@ -34,6 +34,13 @@ services:
       - minio_data:/data
     ports: ["9000:9000", "9001:9001"]
 
+  qdrant:
+    image: qdrant/qdrant:latest
+    ports: ["6333:6333", "6334:6334"]
+    volumes:
+      - qdrant_data:/qdrant/storage
+
 volumes:
   postgres_data:
   minio_data:
+  qdrant_data:

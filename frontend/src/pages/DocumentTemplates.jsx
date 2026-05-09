@@ -1,7 +1,33 @@
-import React from 'react';
+import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { api } from '../api';
 
 export default function DocumentTemplates() {
+  const navigate = useNavigate();
+  const [selectedTpl, setSelectedTpl] = useState(null);
+  const [cases, setCases] = useState([]);
+  const [showCaseModal, setShowCaseModal] = useState(false);
+
+  useEffect(() => {
+    if (showCaseModal) {
+      api.get('/cases').then(setCases).catch(console.error);
+    }
+  }, [showCaseModal]);
+
+  const handleUseTemplate = (tpl) => {
+    setSelectedTpl(tpl);
+    setShowCaseModal(true);
+  };
+
+  const selectCase = (caseId) => {
+    // Navigate to case dashboard and possibly trigger the template flow
+    // For now, just navigate. We can pass template info via state or localStorage.
+    localStorage.setItem(`pending_template_${caseId}`, JSON.stringify(selectedTpl));
+    navigate(`/cases/${caseId}`);
+  };
+
   const templates = [
+    // ... same templates array
     {
       category: "Negligence",
       categoryColor: "text-primary-container",
@@ -102,7 +128,10 @@ export default function DocumentTemplates() {
               {tpl.description}
             </p>
             
-            <button className="mt-md bg-primary-container text-on-primary-container rounded-full px-md py-sm font-label-caps text-label-caps uppercase inline-flex items-center justify-center gap-xs shadow-[4px_4px_8px_#E3DED1,-4px_-4px_8px_#FFFFFF] hover:opacity-80 transition-opacity active:shadow-[inset_4px_4px_8px_#69380020] self-start">
+            <button 
+              onClick={() => handleUseTemplate(tpl)}
+              className="mt-md bg-primary-container text-on-primary-container rounded-full px-md py-sm font-label-caps text-label-caps uppercase inline-flex items-center justify-center gap-xs shadow-[4px_4px_8px_#E3DED1,-4px_-4px_8px_#FFFFFF] hover:opacity-80 transition-opacity active:shadow-[inset_4px_4px_8px_#69380020] self-start"
+            >
               Use Template <span className="material-symbols-outlined text-[16px]">arrow_forward</span>
             </button>
           </div>
@@ -122,6 +151,33 @@ export default function DocumentTemplates() {
           </button>
         </div>
       </div>
+
+      {showCaseModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-md bg-on-background/50 backdrop-blur-sm" onClick={() => setShowCaseModal(false)}>
+          <div className="bg-surface rounded-xl p-lg shadow-xl w-full max-w-[512px] relative border border-outline-variant/30" onClick={e => e.stopPropagation()}>
+            <button className="absolute top-md right-md text-on-surface-variant hover:text-primary transition-colors p-xs rounded-full hover:bg-surface-container-highest" onClick={() => setShowCaseModal(false)}>
+              <span className="material-symbols-outlined">close</span>
+            </button>
+            <h3 className="font-h2 text-h2 text-primary mb-md">Select Case</h3>
+            <p className="font-body-md text-on-surface-variant mb-lg">Choose a case to apply the "{selectedTpl?.title}" template to.</p>
+            
+            <div className="flex flex-col gap-sm max-h-[300px] overflow-y-auto pr-xs">
+              {cases.length > 0 ? cases.map(c => (
+                <button 
+                  key={c.case_id}
+                  onClick={() => selectCase(c.case_id)}
+                  className="w-full text-left p-md bg-surface-container-high rounded-xl shadow-[4px_4px_8px_#E3DED1] hover:shadow-[inset_2px_2px_4px_rgba(0,0,0,0.1)] transition-all flex flex-col gap-xs"
+                >
+                  <span className="font-h3 text-primary">{c.name}</span>
+                  <span className="text-xs text-on-surface-variant line-clamp-1">{c.description}</span>
+                </button>
+              )) : (
+                <p className="text-center py-xl text-on-surface-variant">No active cases found. Create a case first.</p>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

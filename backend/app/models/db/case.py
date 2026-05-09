@@ -24,6 +24,8 @@ class Case(Base):
     
     queries = relationship("QueryLog", back_populates="case")
     timeline_events = relationship("CaseTimelineEvent", back_populates="case", order_by="CaseTimelineEvent.created_at")
+    attachments = relationship("CaseAttachment", backref="case", order_by="CaseAttachment.created_at")
+    pdf_exports = relationship("PdfExport", backref="case", order_by="PdfExport.created_at")
 
 class QueryLog(Base):
     __tablename__ = "case_queries"
