@@ -1,0 +1,63 @@
+# Global Git Ignore File
+
+# Environment Variables
+.env
+.env.*
+!.env.example
+
+# App specific exclusions requested
+graphify-out/
+backend/PLANS/
+backend/REPORTS/
+
+# Node / Frontend
+node_modules/
+dist/
+build/
+.npm/
+
+# Python / Backend
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+venv/
+env/
+.venv/
+.env_python
+pip-log.txt
+pip-delete-this-directory.txt
+alembic.ini
+# Keep alembic migrations, but ignore any local sqlite or temp db
+*.sqlite3
+
+# OS generated files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+desktop.ini
+
+# IDEs and Editors
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.vs/
+
+# Scratch, test, and stitch files
+scratch.*
+*.scratch.*
+test_*.py
+*_test.py
+*.test.js
+*.test.jsx
+stitch.*
+*.stitch.*
+temp/
+tmp/
+*.log

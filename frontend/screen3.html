@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Live Case: Medical Negligence #204 - Dashboard</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700&amp;family=Manrope:wght@600;700&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "on-background": "#231a13",
+                        "tertiary-container": "#5dc849",
+                        "on-primary-container": "#693800",
+                        "inverse-surface": "#392e27",
+                        "inverse-primary": "#ffb77a",
+                        "on-secondary-fixed": "#00006e",
+                        "background": "#fff8f5",
+                        "secondary": "#4b53bc",
+                        "on-tertiary-fixed-variant": "#035300",
+                        "outline": "#887364",
+                        "primary-fixed-dim": "#ffb77a",
+                        "inverse-on-surface": "#ffeee2",
+                        "outline-variant": "#dbc2b0",
+                        "on-secondary-fixed-variant": "#3239a3",
+                        "on-secondary": "#ffffff",
+                        "on-primary": "#ffffff",
+                        "secondary-fixed-dim": "#bfc2ff",
+                        "on-surface-variant": "#554336",
+                        "tertiary": "#056e00",
+                        "surface-container-highest": "#f1dfd3",
+                        "surface-dim": "#e8d7cb",
+                        "on-primary-fixed-variant": "#6d3a00",
+                        "secondary-fixed": "#e0e0ff",
+                        "primary": "#8f4e00",
+                        "on-error-container": "#93000a",
+                        "on-primary-fixed": "#2e1500",
+                        "surface-container": "#fdebdf",
+                        "on-secondary-container": "#1b218f",
+                        "error": "#ba1a1a",
+                        "surface-tint": "#8f4e00",
+                        "secondary-container": "#8991fe",
+                        "primary-container": "#ff9933",
+                        "surface-bright": "#fff8f5",
+                        "tertiary-fixed": "#8dfc75",
+                        "on-surface": "#231a13",
+                        "surface-container-high": "#f7e5d9",
+                        "on-tertiary-fixed": "#012200",
+                        "surface-variant": "#f1dfd3",
+                        "surface-container-low": "#fff1e8",
+                        "on-tertiary": "#ffffff",
+                        "on-tertiary-container": "#035000",
+                        "tertiary-fixed-dim": "#72de5c",
+                        "surface": "#fff8f5",
+                        "primary-fixed": "#ffdcc2",
+                        "error-container": "#ffdad6",
+                        "on-error": "#ffffff",
+                        "surface-container-lowest": "#ffffff"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "0.25rem",
+                        "lg": "0.5rem",
+                        "xl": "0.75rem",
+                        "full": "9999px"
+                    },
+                    "spacing": {
+                        "lg": "40px",
+                        "gutter": "24px",
+                        "base": "8px",
+                        "xl": "64px",
+                        "md": "24px",
+                        "sm": "12px",
+                        "margin": "32px",
+                        "xs": "4px"
+                    },
+                    "fontFamily": {
+                        "h1": ["Manrope"],
+                        "h3": ["Manrope"],
+                        "body-md": ["Inter"],
+                        "body-lg": ["Inter"],
+                        "label-caps": ["Inter"],
+                        "h2": ["Manrope"]
+                    },
+                    "fontSize": {
+                        "h1": ["40px", { "lineHeight": "1.2", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+                        "h3": ["24px", { "lineHeight": "1.4", "fontWeight": "600" }],
+                        "body-md": ["16px", { "lineHeight": "1.6", "fontWeight": "400" }],
+                        "body-lg": ["18px", { "lineHeight": "1.6", "fontWeight": "400" }],
+                        "label-caps": ["12px", { "lineHeight": "1.0", "letterSpacing": "0.05em", "fontWeight": "700" }],
+                        "h2": ["32px", { "lineHeight": "1.3", "fontWeight": "600" }]
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-background text-on-background font-body-md min-h-screen">
+<!-- Top App Bar -->
+<header class="bg-surface sticky top-0 z-40 w-full border-b border-surface-variant/50 shadow-sm">
+<div class="max-w-screen-xl mx-auto px-gutter h-20 flex items-center justify-between">
+<div class="flex items-center gap-sm text-primary">
+<span class="material-symbols-outlined text-[32px]">balance</span>
+<span class="font-h2 text-h2">ZenLegal</span>
+</div>
+<nav class="hidden md:flex items-center gap-lg">
+<a class="font-h3 text-h3 text-on-surface-variant hover:text-primary transition-colors" href="#">Home</a>
+<a class="font-h3 text-h3 text-on-surface-variant hover:text-primary transition-colors" href="#">My Cases</a>
+<a class="font-h3 text-h3 text-primary border-b-2 border-primary pb-1" href="#">Enforcement</a>
+</nav>
+<button class="md:hidden text-on-surface-variant hover:text-primary transition-colors">
+<span class="material-symbols-outlined text-[28px]">menu</span>
+</button>
+</div>
+</header>
+<!-- Main Content Grid -->
+<main class="max-w-screen-xl mx-auto px-gutter py-xl flex flex-col md:flex-row gap-lg">
+<!-- Left Column: Case Details -->
+<div class="flex-1 flex flex-col gap-lg">
+<!-- Overview Card -->
+<section class="bg-surface rounded-xl p-lg shadow-[16px_16px_32px_#E3DED1,-16px_-16px_32px_#FFFFFF]">
+<div class="flex items-start justify-between mb-md">
+<div>
+<h2 class="font-h2 text-h2 text-primary mb-sm">Medical Negligence #204</h2>
+<div class="flex items-center gap-sm">
+<span class="inline-flex items-center px-sm py-xs rounded-full bg-tertiary-container text-on-tertiary-container font-label-caps text-label-caps">
+<span class="material-symbols-outlined text-[16px] mr-xs">check_circle</span> Active
+                            </span>
+<span class="font-body-md text-on-surface-variant">Filed: Oct 12, 2023</span>
+</div>
+</div>
+<button class="bg-primary-container text-on-primary-container font-h3 text-h3 px-md py-sm rounded-lg shadow-[8px_8px_16px_#E3DED1,-8px_-8px_16px_#FFFFFF] hover:shadow-[inset_4px_4px_8px_#69380020] transition-shadow flex items-center gap-xs" onclick="document.getElementById('export-modal').classList.remove('hidden')">
+<span class="material-symbols-outlined">description</span> Export
+                    </button>
+</div>
+<p class="font-body-lg text-on-surface">Patient experienced significant complications following routine appendectomy due to documented failure to administer post-operative antibiotics as per standard protocol. Currently seeking compensation for extended hospital stay and related medical expenses.</p>
+</section>
+<!-- Case Assistant Chat Section -->
+<section class="bg-surface rounded-xl p-lg shadow-[16px_16px_32px_#E3DED1,-16px_-16px_32px_#FFFFFF] flex flex-col">
+<div class="flex items-center justify-between border-b border-surface-variant pb-md mb-md">
+<h3 class="font-h3 text-h3 text-primary flex items-center gap-sm">
+<span class="material-symbols-outlined">smart_toy</span> Case Assistant
+</h3>
+<div class="flex items-center gap-xs text-sm font-label-caps text-on-surface-variant">
+<span class="w-2 h-2 rounded-full bg-tertiary-container"></span> Online
+</div>
+</div>
+<div class="flex flex-col gap-md mb-md">
+<div class="flex items-start gap-sm">
+<div class="w-8 h-8 rounded-full bg-primary-container text-on-primary-container flex items-center justify-center flex-shrink-0 shadow-[inset_2px_2px_4px_#69380020]">
+<span class="material-symbols-outlined text-[18px]">smart_toy</span>
+</div>
+<div class="bg-surface-container-high text-on-surface p-sm rounded-2xl rounded-tl-none shadow-[4px_4px_8px_#E3DED1,-4px_-4px_8px_#FFFFFF]">
+<p class="font-body-md">Hello! I've reviewed your latest notes...</p>
+</div>
+</div>
+<div class="flex items-start gap-sm flex-row-reverse">
+<div class="w-8 h-8 rounded-full bg-secondary-container text-on-secondary-container flex items-center justify-center flex-shrink-0 shadow-[inset_2px_2px_4px_rgba(0,0,0,0.1)]">
+<span class="material-symbols-outlined text-[18px]">person</span>
+</div>
+<div class="bg-primary text-on-primary p-sm rounded-2xl rounded-tr-none shadow-[4px_4px_8px_#E3DED1,-4px_-4px_8px_#FFFFFF]">
+<p class="font-body-md">What are my next steps?</p>
+</div>
+</div>
+</div>
+<div class="flex items-center gap-sm mt-auto pt-sm border-t border-surface-variant">
+<button class="text-on-surface-variant hover:text-primary transition-colors p-xs rounded-full hover:bg-surface-container-highest flex items-center justify-center shadow-[inset_2px_2px_4px_#E3DED1]">
+<span class="material-symbols-outlined">attach_file</span>
+</button>
+<input class="flex-1 bg-surface-container-lowest border-none rounded-full px-md py-sm font-body-md text-on-surface focus:ring-2 focus:ring-primary shadow-[inset_4px_4px_8px_#E3DED1] placeholder:text-on-surface-variant/50" placeholder="Type your message..." type="text"/>
+<button class="bg-primary text-on-primary p-sm rounded-full shadow-[4px_4px_8px_#E3DED1,-4px_-4px_8px_#FFFFFF] hover:shadow-[inset_2px_2px_4px_rgba(0,0,0,0.2)] transition-shadow flex items-center justify-center">
+<span class="material-symbols-outlined text-[20px]">send</span>
+</button>
+</div>
+</section>
+<!-- Suggested Course of Action -->
+<section class="bg-surface-container-high rounded-xl p-lg shadow-[16px_16px_32px_#E3DED1,-16px_-16px_32px_#FFFFFF] relative overflow-hidden">
+<div class="absolute top-0 right-0 w-32 h-32 bg-primary-container opacity-20 rounded-bl-full"></div>
+<div class="flex items-center justify-between mb-md"><h3 class="font-h3 text-h3 text-primary flex items-center gap-sm">
+<span class="material-symbols-outlined text-primary-container">lightbulb</span> Suggested Course of Action
+                </h3>
+<button class="text-primary hover:text-primary-container transition-colors flex items-center justify-center p-xs rounded-full hover:bg-surface-container-highest shadow-[4px_4px_8px_#E3DED1,-4px_-4px_8px_#FFFFFF]" title="Edit All Suggestions">
+<span class="material-symbols-outlined text-[20px]">edit</span>
+</button></div>
+<ul class="flex flex-col gap-sm mb-lg">
+<li class="flex items-start gap-md group"><div class="mt-xs text-primary-container"><span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">arrow_right_alt</span></div>
+<p class="font-body-md text-on-surface flex-1">Obtain secondary medical opinion regarding the timeline of infection onset to solidify causality.</p>
+<button class="text-on-surface-variant hover:text-primary transition-colors p-xs rounded-full hover:bg-surface-container-highest shadow-[2px_2px_4px_#E3DED1,-2px_-2px_4px_#FFFFFF] flex items-center justify-center" title="Modify this step">
+<span class="material-symbols-outlined text-[18px]">edit</span>
+</button></li>
+<li class="flex items-start gap-md group"><div class="mt-xs text-primary-container"><span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">arrow_right_alt</span></div>
+<p class="font-body-md text-on-surface flex-1">Collate all pharmacy receipts from Oct 15 - Nov 20 for compensation calculation.</p>
+<button class="text-on-surface-variant hover:text-primary transition-colors p-xs rounded-full hover:bg-surface-container-highest shadow-[2px_2px_4px_#E3DED1,-2px_-2px_4px_#FFFFFF] flex items-center justify-center" title="Modify this step">
+<span class="material-symbols-outlined text-[18px]">edit</span>
+</button></li>
+</ul>
+<button class="w-full md:w-auto bg-primary-container text-on-primary-container font-h3 text-h3 px-lg py-sm rounded-lg shadow-[8px_8px_16px_#E3DED1,-8px_-8px_16px_#FFFFFF] hover:shadow-[inset_4px_4px_8px_#69380020] transition-shadow">
+                    Acknowledge &amp; Proceed
+                </button>
+</section>
+<!-- Rights Invoked -->
+<section>
+<h3 class="font-h3 text-h3 text-on-surface mb-md">Rights Invoked</h3>
+<div class="flex flex-wrap gap-md">
+<button class="bg-surface rounded-full px-md py-sm shadow-[8px_8px_16px_#E3DED1,-8px_-8px_16px_#FFFFFF] hover:shadow-[inset_4px_4px_8px_#E3DED1] transition-shadow flex items-center gap-sm cursor-pointer" onclick="document.getElementById('legal-modal').classList.remove('hidden')">
+<span class="material-symbols-outlined text-secondary">gavel</span>
+<span class="font-body-md text-on-surface">Right to Safe Care</span>
+</button>
+<button class="bg-surface rounded-full px-md py-sm shadow-[8px_8px_16px_#E3DED1,-8px_-8px_16px_#FFFFFF] hover:shadow-[inset_4px_4px_8px_#E3DED1] transition-shadow flex items-center gap-sm cursor-pointer" onclick="document.getElementById('legal-modal').classList.remove('hidden')">
+<span class="material-symbols-outlined text-secondary">warning</span>
+<span class="font-body-md text-on-surface">Duty of Care Breach</span>
+</button>
+<button class="bg-surface rounded-full px-md py-sm shadow-[8px_8px_16px_#E3DED1,-8px_-8px_16px_#FFFFFF] hover:shadow-[inset_4px_4px_8px_#E3DED1] transition-shadow flex items-center gap-sm cursor-pointer" onclick="document.getElementById('legal-modal').classList.remove('hidden')">
+<span class="material-symbols-outlined text-secondary">medical_services</span>
+<span class="font-body-md text-on-surface">Right to Information</span>
+</button>
+</div>
+</section>
+<!-- Uploaded Documents -->
+<section>
+<h3 class="font-h3 text-h3 text-on-surface mb-md">Uploaded Documents</h3>
+<div class="grid grid-cols-1 sm:grid-cols-2 gap-md">
+<!-- Doc Card -->
+<div class="bg-surface rounded-xl p-md shadow-[8px_8px_16px_#E3DED1,-8px_-8px_16px_#FFFFFF] flex items-center gap-md">
+<div class="w-16 h-16 rounded-lg bg-surface-container-lowest shadow-[inset_4px_4px_8px_#E3DED1] flex items-center justify-center flex-shrink-0">
+<span class="material-symbols-outlined text-primary text-[32px]">picture_as_pdf</span>
+</div>
+<div class="flex-1 min-w-0">
+<p class="font-body-lg text-on-surface truncate">Surgical_Notes_Oct12.pdf</p>
+<p class="font-label-caps text-on-surface-variant mt-xs">Uploaded: Oct 14</p>
+</div>
+<button class="text-secondary hover:text-secondary-container transition-colors">
+<span class="material-symbols-outlined">visibility</span>
+</button>
+</div>
+<!-- Image Preview Card -->
+<div class="bg-surface rounded-xl p-md shadow-[8px_8px_16px_#E3DED1,-8px_-8px_16px_#FFFFFF] flex items-center gap-md">
+<img alt="Medical scan document preview showing abstract anatomical structures in high contrast warm tones, conveying clinical evidence in a soft neomorphic UI context." class="w-16 h-16 rounded-lg object-cover shadow-[inset_4px_4px_8px_#E3DED1] flex-shrink-0" src="https://lh3.googleusercontent.com/aida/ADBb0uj8tSX0vyT6d3oVUlc3WKTWrn5BJEyNG_d8UCbyXoSN1IwYq08hc6l9cF7Y144Ul9p5LFcoUuzfJ-PR9Lx8KlR1u0ZRimJhT1JjUH1nkko8ldhIoznRgz5OW-wWUFr0jzi5PT3QQyeU0aFouAh1AfSatIRM_XPTfiiwuMn-JS203smylc7tAvNpVLMM9CRjI5sOH-zRC7S3H1VjzsA-o3TDicG0JXezYBvfh5TCD_IkQU3U1nwv84zi4bA"/>
+<div class="flex-1 min-w-0">
+<p class="font-body-lg text-on-surface truncate">PostOp_Scan_01.jpg</p>
+<p class="font-label-caps text-on-surface-variant mt-xs">Uploaded: Oct 15</p>
+</div>
+<button class="text-secondary hover:text-secondary-container transition-colors">
+<span class="material-symbols-outlined">visibility</span>
+</button>
+</div>
+</div>
+</section>
+</div>
+<!-- Right Column: Timeline Sidebar -->
+<aside class="w-full md:w-80 flex-shrink-0">
+<div class="bg-surface rounded-xl p-lg shadow-[16px_16px_32px_#E3DED1,-16px_-16px_32px_#FFFFFF] sticky top-lg">
+<h3 class="font-h3 text-h3 text-primary mb-lg">Enforcement Tracker</h3>
+<div class="relative">
+<!-- Vertical Line -->
+<div class="absolute left-3 top-2 bottom-2 w-0.5 bg-surface-variant"></div>
+<!-- Step 1: Completed -->
+<div class="relative flex items-start gap-md mb-lg cursor-pointer group" onclick="this.querySelector('.chat-summary').classList.toggle('hidden')">
+<div class="w-6 h-6 rounded-full bg-surface-container-lowest shadow-[inset_2px_2px_4px_#E3DED1] flex items-center justify-center z-10 mt-1">
+<span class="material-symbols-outlined text-tertiary-container text-[16px]" style="font-variation-settings: 'FILL' 1;">check_circle</span>
+</div>
+<div class="flex-1">
+<p class="font-body-lg text-on-surface group-hover:text-primary transition-colors">Case Filed</p>
+<p class="font-label-caps text-on-surface-variant mt-xs">Oct 12, 2023</p>
+<div class="chat-summary hidden mt-sm p-sm bg-surface-container-lowest rounded-lg text-sm text-on-surface shadow-[inset_2px_2px_4px_#E3DED1]">
+<strong>Summary:</strong> Initial query about medication errors and clinical response following the appendectomy procedure.
+</div>
+</div>
+</div>
+<!-- Step 2: Completed -->
+<div class="relative flex items-start gap-md mb-lg cursor-pointer group" onclick="this.querySelector('.chat-summary').classList.toggle('hidden')">
+<div class="w-6 h-6 rounded-full bg-surface-container-lowest shadow-[inset_2px_2px_4px_#E3DED1] flex items-center justify-center z-10 mt-1">
+<span class="material-symbols-outlined text-tertiary-container text-[16px]" style="font-variation-settings: 'FILL' 1;">check_circle</span>
+</div>
+<div class="flex-1">
+<p class="font-body-lg text-on-surface group-hover:text-primary transition-colors">Initial Review</p>
+<p class="font-label-caps text-on-surface-variant mt-xs">Oct 14, 2023</p>
+<div class="chat-summary hidden mt-sm p-sm bg-surface-container-lowest rounded-lg text-sm text-on-surface shadow-[inset_2px_2px_4px_#E3DED1]">
+<strong>Summary:</strong> Discussion reviewing the preliminary evidence and confirming the timeline of antibiotic administration failure.
+</div>
+</div>
+</div>
+<!-- Step 3: Active -->
+<div class="relative flex items-start gap-md mb-lg cursor-pointer group" onclick="this.querySelector('.chat-summary').classList.toggle('hidden')">
+<div class="w-6 h-6 rounded-full bg-primary-container shadow-[2px_2px_4px_#E3DED1] flex items-center justify-center z-10 mt-1">
+<div class="w-2 h-2 rounded-full bg-on-primary-container"></div>
+</div>
+<div class="flex-1">
+<p class="font-h3 text-h3 text-primary group-hover:text-primary-container transition-colors">Evidence Gathering</p>
+<p class="font-label-caps text-on-surface-variant mt-xs">In Progress</p>
+<p class="font-body-md text-on-surface-variant mt-sm text-sm">Awaiting secondary medical opinion documents.</p>
+<div class="chat-summary hidden mt-sm p-sm bg-surface-container-lowest rounded-lg text-sm text-on-surface shadow-[inset_2px_2px_4px_#E3DED1]">
+<strong>Summary:</strong> Ongoing conversation requesting and analyzing secondary medical opinions to solidify the causality of infection.
+</div>
+</div>
+</div>
+<!-- Step 4: Pending -->
+<div class="relative flex items-start gap-md cursor-pointer group" onclick="this.querySelector('.chat-summary').classList.toggle('hidden')">
+<div class="w-6 h-6 rounded-full bg-surface-container-highest flex items-center justify-center z-10 mt-1">
+</div>
+<div class="flex-1">
+<p class="font-body-lg text-on-surface-variant opacity-60 group-hover:opacity-100 transition-opacity">Mediation</p>
+<p class="font-label-caps text-on-surface-variant opacity-60 mt-xs">Pending</p>
+<div class="chat-summary hidden mt-sm p-sm bg-surface-container-lowest rounded-lg text-sm text-on-surface-variant shadow-[inset_2px_2px_4px_#E3DED1]">
+<strong>Summary:</strong> Preparation for mediation discussions regarding compensation calculations based on pharmacy receipts.
+</div>
+</div>
+</div>
+</div>
+</div>
+</aside>
+</main>
+<!-- Legal Source Modal -->
+<div class="hidden fixed inset-0 z-50 flex items-center justify-center p-md bg-on-background/50 backdrop-blur-sm" id="legal-modal">
+<div class="bg-surface rounded-xl p-lg shadow-[16px_16px_32px_rgba(0,0,0,0.1),-16px_-16px_32px_rgba(255,255,255,0.8)] w-full max-w-lg relative border border-outline-variant/30">
+<button class="absolute top-md right-md text-on-surface-variant hover:text-primary transition-colors flex items-center justify-center p-xs rounded-full hover:bg-surface-container-highest" onclick="document.getElementById('legal-modal').classList.add('hidden')">
+<span class="material-symbols-outlined">close</span>
+</button>
+<h3 class="font-h2 text-h2 text-primary mb-md pr-lg">Right to Safe Care</h3>
+<a class="inline-flex items-center gap-xs font-body-md text-secondary hover:text-secondary-container hover:underline mb-lg transition-colors" href="#">
+<span class="material-symbols-outlined text-[20px]">link</span> Source: Health &amp; Safety in Care Act 2015
+        </a>
+<div class="bg-surface-container-high p-md rounded-xl shadow-[inset_4px_4px_8px_#E3DED1]">
+<h4 class="font-label-caps text-label-caps text-on-surface-variant mb-sm tracking-widest uppercase flex items-center gap-xs">
+<span class="material-symbols-outlined text-[16px]">menu_book</span> Full Legal Text
+            </h4>
+<p class="font-body-md text-on-surface italic leading-relaxed">
+                "Every consumer has the right to have services provided with reasonable care and skill, and that comply with relevant legal, professional, ethical, and other relevant standards. Providers must take reasonable steps to prevent harm occurring to consumers."
+            </p>
+</div>
+</div>
+</div>
+<!-- Export Preview Modal -->
+<div class="hidden fixed inset-0 z-50 flex items-center justify-center p-md bg-on-background/50 backdrop-blur-sm" id="export-modal">
+<div class="bg-surface-container-lowest rounded-xl p-lg shadow-[16px_16px_32px_rgba(0,0,0,0.1)] w-full max-w-3xl max-h-[90vh] overflow-y-auto relative border border-outline-variant/30">
+<button class="absolute top-md right-md text-on-surface-variant hover:text-primary transition-colors flex items-center justify-center p-xs rounded-full hover:bg-surface-container-highest" onclick="document.getElementById('export-modal').classList.add('hidden')">
+<span class="material-symbols-outlined">close</span>
+</button>
+<div class="bg-white p-xl mx-auto shadow-sm border border-outline-variant/20 min-h-[800px] text-on-background font-body-md" style="width: 100%; max-width: 800px;">
+<div class="border-b-2 border-primary pb-md mb-lg">
+<h1 class="font-h1 text-h1 text-primary">Share Case Context: Medical Negligence #204</h1>
+<p class="font-body-md text-on-surface-variant mt-sm">Status: Active | Filed: Oct 12, 2023</p>
+</div>
+<h2 class="font-h3 text-h3 text-on-surface mb-sm border-b border-surface-variant pb-xs">1. Case Summary</h2>
+<p class="mb-lg">Patient experienced significant complications following routine appendectomy due to documented failure to administer post-operative antibiotics as per standard protocol. Currently seeking compensation for extended hospital stay and related medical expenses.</p>
+<h2 class="font-h3 text-h3 text-on-surface mb-sm border-b border-surface-variant pb-xs mt-lg">2. Hospital Authority Contact Details</h2>
+<div class="grid grid-cols-1 md:grid-cols-2 gap-md text-on-surface mb-lg">
+<div class="p-sm bg-surface-container-low rounded-lg">
+<p class="font-label-caps text-primary mb-xs">Chief Medical Officer</p>
+<p class="font-bold text-base mb-xs">Dr. Sarah Jenkins</p>
+<p class="text-sm text-on-surface-variant mt-sm">St. Jude Memorial Hospital</p>
+<p class="text-sm text-on-surface-variant">123 Healthcare Ave, Medical District, NY 10001</p>
+<p class="text-sm text-on-surface-variant mt-sm">Phone: +1 (555) 123-4567</p>
+</div>
+<div class="p-sm bg-surface-container-low rounded-lg">
+<p class="font-label-caps text-secondary mb-xs">Nodal Officer</p>
+<p class="font-bold text-base mb-xs">Michael Chang</p>
+<p class="text-sm text-on-surface-variant mt-sm">Patient Relations Department</p>
+<p class="text-sm text-on-surface-variant">Email: m.chang@stjudememorial.org</p>
+<p class="text-sm text-on-surface-variant mt-sm">Phone: +1 (555) 987-6543</p>
+</div>
+</div>
+<h2 class="font-h3 text-h3 text-on-surface mb-sm border-b border-surface-variant pb-xs mt-lg">3. Suggested Course of Action</h2><div class="space-y-md text-on-surface"><div class="p-sm bg-surface-container-low rounded-lg"><p class="font-label-caps text-secondary mb-xs">Patient - Oct 12, 10:15 AM</p><p class="text-sm italic">"I'm concerned about my recovery. I had an appendectomy on the 10th and haven't received any antibiotics since the surgery. Is this normal? I'm feeling feverish."</p></div><div class="p-sm bg-surface-container-highest rounded-lg ml-md"><p class="font-label-caps text-primary mb-xs">AI Legal Assistant - Oct 12, 10:16 AM</p><p class="text-sm">"Post-operative antibiotics are standard protocol for appendectomies to prevent infection. If they haven't been administered, this may be a breach of the standard of care. You should immediately request your clinical notes and consult with the head of surgery."</p></div><div class="p-sm bg-surface-container-low rounded-lg"><p class="font-label-caps text-secondary mb-xs">Patient - Oct 14, 2:30 PM</p><p class="text-sm italic">"I've been readmitted with a severe infection. The notes confirm no antibiotics were given post-op. What are my next steps?"</p></div><div class="p-sm bg-surface-container-highest rounded-lg ml-md"><p class="font-label-caps text-primary mb-xs">AI Legal Assistant - Oct 14, 2:32 PM</p><p class="text-sm">"Since the failure to provide antibiotics is documented and has resulted in harm (readmission), we have strong grounds for a negligence claim. We should now gather a secondary medical opinion and all pharmacy records for the compensation calculation."</p></div></div>
+<h2 class="font-h3 text-h3 text-on-surface mb-sm border-b border-surface-variant pb-xs mt-lg">4. Enforcement Timeline</h2>
+<ul class="list-disc pl-lg mb-lg space-y-sm text-on-surface">
+<li>Obtain secondary medical opinion regarding the timeline of infection onset to solidify causality.</li>
+<li>Collate all pharmacy receipts from Oct 15 - Nov 20 for compensation calculation.</li>
+</ul>
+<h2 class="font-h3 text-h3 text-on-surface mb-sm border-b border-surface-variant pb-xs">5. Rights Invoked</h2>
+<ul class="mb-lg space-y-sm text-on-surface"><li class="mb-md"><strong>Oct 12, 2023: Case Filed (Completed)</strong><br/><span class="text-on-surface-variant italic text-sm">Summary: Initial query about medication errors and clinical response following the appendectomy procedure.</span></li><li class="mb-md"><strong>Oct 14, 2023: Initial Review (Completed)</strong><br/><span class="text-on-surface-variant italic text-sm">Summary: Discussion reviewing the preliminary evidence and confirming the timeline of antibiotic administration failure.</span></li><li class="mb-md"><strong>In Progress: Evidence Gathering</strong><br/><span class="text-on-surface-variant italic text-sm">Summary: Ongoing conversation requesting and analyzing secondary medical opinions to solidify the causality of infection. Awaiting secondary medical opinion documents.</span></li><li class="mb-md"><strong>Pending: Mediation</strong><br/><span class="text-on-surface-variant italic text-sm">Summary: Preparation for mediation discussions regarding compensation calculations based on pharmacy receipts.</span></li></ul>
+<h2 class="font-h3 text-h3 text-on-surface mb-sm border-b border-surface-variant pb-xs">4. Rights Invoked</h2>
+<ul class="mb-lg space-y-sm text-on-surface"><li class="mb-md"><strong class="block">Right to Safe Care</strong><span class="text-sm text-secondary block">Source: Health &amp; Safety in Care Act 2015</span><p class="italic text-on-surface-variant mt-xs">"Every consumer has the right to have services provided with reasonable care and skill, and that comply with relevant legal, professional, ethical, and other relevant standards. Providers must take reasonable steps to prevent harm occurring to consumers."</p></li><li class="mb-md"><strong class="block">Duty of Care Breach</strong><span class="text-sm text-secondary block">Source: Common Law Tort of Negligence</span><p class="italic text-on-surface-variant mt-xs">Failure to exercise reasonable care in circumstances where it was foreseeable that harm could occur, resulting in damage to the claimant.</p></li><li class="mb-md"><strong class="block">Right to Information</strong><span class="text-sm text-secondary block">Source: Patient Rights Charter Section 4.2</span><p class="italic text-on-surface-variant mt-xs">The right to be fully informed about one's medical condition, treatment options, and the potential risks or complications associated with any procedure.</p></li></ul>
+</div>
+<div class="mt-lg flex justify-end gap-md">
+<button class="px-md py-sm rounded-full font-h3 text-h3 text-primary hover:bg-surface-container-highest transition-colors" onclick="document.getElementById('export-modal').classList.add('hidden')">Cancel</button>
+<button class="bg-primary text-on-primary px-lg py-sm rounded-full font-h3 text-h3 shadow-md hover:shadow-lg transition-shadow flex items-center gap-sm">
+<span class="material-symbols-outlined">download</span> Download PDF
+</button>
+</div>
+</div>
+</div>
+</body></html>

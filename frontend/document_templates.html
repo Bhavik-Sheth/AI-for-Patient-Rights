@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>NyayaSwasth - Document Templates</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&amp;family=Manrope:wght@600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            "colors": {
+                    "surface": "#fff8f5",
+                    "on-background": "#231a13",
+                    "primary-fixed-dim": "#ffb77a",
+                    "secondary-container": "#8991fe",
+                    "tertiary-container": "#5dc849",
+                    "tertiary-fixed-dim": "#72de5c",
+                    "on-primary-fixed": "#2e1500",
+                    "surface-container-highest": "#f1dfd3",
+                    "surface-tint": "#8f4e00",
+                    "secondary-fixed": "#e0e0ff",
+                    "on-primary": "#ffffff",
+                    "primary": "#8f4e00",
+                    "surface-container": "#fdebdf",
+                    "inverse-primary": "#ffb77a",
+                    "on-surface-variant": "#554336",
+                    "on-surface": "#231a13",
+                    "error": "#ba1a1a",
+                    "tertiary-fixed": "#8dfc75",
+                    "surface-dim": "#e8d7cb",
+                    "on-secondary-fixed-variant": "#3239a3",
+                    "on-tertiary-container": "#035000",
+                    "error-container": "#ffdad6",
+                    "on-tertiary-fixed": "#012200",
+                    "on-secondary-fixed": "#00006e",
+                    "surface-container-lowest": "#ffffff",
+                    "inverse-on-surface": "#ffeee2",
+                    "surface-variant": "#f1dfd3",
+                    "on-primary-container": "#693800",
+                    "surface-container-high": "#f7e5d9",
+                    "outline-variant": "#dbc2b0",
+                    "secondary-fixed-dim": "#bfc2ff",
+                    "on-secondary-container": "#1b218f",
+                    "on-secondary": "#ffffff",
+                    "on-tertiary-fixed-variant": "#035300",
+                    "background": "#fff8f5",
+                    "outline": "#887364",
+                    "on-error-container": "#93000a",
+                    "on-error": "#ffffff",
+                    "secondary": "#4b53bc",
+                    "primary-container": "#ff9933",
+                    "tertiary": "#056e00",
+                    "on-tertiary": "#ffffff",
+                    "surface-container-low": "#fff1e8",
+                    "on-primary-fixed-variant": "#6d3a00",
+                    "surface-bright": "#fff8f5",
+                    "inverse-surface": "#392e27",
+                    "primary-fixed": "#ffdcc2"
+            },
+            "borderRadius": {
+                    "DEFAULT": "0.25rem",
+                    "lg": "0.5rem",
+                    "xl": "0.75rem",
+                    "full": "9999px"
+            },
+            "spacing": {
+                    "lg": "40px",
+                    "xl": "64px",
+                    "margin": "32px",
+                    "base": "8px",
+                    "sm": "12px",
+                    "gutter": "24px",
+                    "xs": "4px",
+                    "md": "24px"
+            },
+            "fontFamily": {
+                    "body-lg": ["Inter", "sans-serif"],
+                    "label-caps": ["Inter", "sans-serif"],
+                    "h2": ["Manrope", "sans-serif"],
+                    "body-md": ["Inter", "sans-serif"],
+                    "h3": ["Manrope", "sans-serif"],
+                    "h1": ["Manrope", "sans-serif"]
+            },
+            "fontSize": {
+                    "body-lg": ["18px", {"lineHeight": "1.6", "fontWeight": "400"}],
+                    "label-caps": ["12px", {"lineHeight": "1.0", "letterSpacing": "0.05em", "fontWeight": "700"}],
+                    "h2": ["32px", {"lineHeight": "1.3", "fontWeight": "600"}],
+                    "body-md": ["16px", {"lineHeight": "1.6", "fontWeight": "400"}],
+                    "h3": ["24px", {"lineHeight": "1.4", "fontWeight": "600"}],
+                    "h1": ["40px", {"lineHeight": "1.2", "letterSpacing": "-0.02em", "fontWeight": "700"}]
+            }
+          }
+        }
+      }
+    </script>
+<style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+        /* Custom Neomorphic Shadows to complement Tailwind Config */
+        .neo-outset {
+            box-shadow: 8px 8px 16px #E3DED1, -8px -8px 16px #FFFFFF;
+        }
+        .neo-inset {
+            box-shadow: inset 4px 4px 8px #E3DED1, inset -4px -4px 8px #FFFFFF;
+        }
+        .neo-outset-sm {
+            box-shadow: 4px 4px 8px #E3DED1, -4px -4px 8px #FFFFFF;
+        }
+    </style>
+</head>
+<body class="bg-surface text-on-surface flex h-screen overflow-hidden font-body-md">
+<!-- SideNavBar (Web Only) -->
+<aside class="hidden md:flex flex-col h-screen w-72 fixed left-0 top-0 bg-surface shadow-[10px_0_20px_#E3DED1] z-50">
+<div class="flex flex-col h-full py-lg px-md">
+<!-- Header -->
+<div class="mb-xl flex items-center gap-sm">
+<img alt="Patient profile avatar" class="w-12 h-12 rounded-full neo-outset object-cover border-2 border-surface" data-alt="A close up portrait of a South Asian woman with a calm, reassuring expression. The lighting is soft and warm, casting a gentle glow on her face, consistent with a warm cream, neomorphic UI aesthetic. She is framed against a bright, airy background." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCjKNmA1K3mLQubts-kGJg8cvFFYI0AGzP6BSlAiyt0QFZkehKLJRDphWh-bBpQWbORwqJfPIcNGIYUEJCZiQx4AQg96ADpG2PW96e-tSN5pQRdH52-h1RtM3ute3eWlDiybV8cTBKCD0zq9zJMB1P9G_HZ0Luqq0tvrA0M8KoH_l4x8fj5d4up87Tls8MaTdtAArO7rETotyxMSVM2PQWAo4WKmifcdkSIhfTbwujG9aimhDAdwfx0In7UeWy03qKoJLRs3j1yHtjd"/>
+<div>
+<h2 class="font-h2 text-h2 font-bold text-primary leading-tight">Patient Portal</h2>
+<p class="font-body-md text-body-md text-secondary">Legal Rights Assistant</p>
+</div>
+</div>
+<!-- Main Nav -->
+<nav class="flex flex-col gap-sm flex-1">
+<a class="flex items-center gap-sm text-on-surface-variant p-md hover:bg-surface-container-low transition-colors rounded-xl" href="#">
+<span class="material-symbols-outlined">home</span>
+<span class="font-body-md text-body-md">Home</span>
+</a>
+<a class="flex items-center gap-sm text-on-surface-variant p-md hover:bg-surface-container-low transition-colors rounded-xl" href="#">
+<span class="material-symbols-outlined">chat_bubble</span>
+<span class="font-body-md text-body-md">My Cases</span>
+</a>
+<a class="flex items-center gap-sm text-on-surface-variant p-md hover:bg-surface-container-low transition-colors rounded-xl" href="#">
+<span class="material-symbols-outlined">account_tree</span>
+<span class="font-body-md text-body-md">Enforcement</span>
+</a>
+<!-- Active State -->
+<a class="flex items-center gap-sm bg-primary-container text-on-primary-container rounded-xl p-md shadow-[inset_4px_4px_8px_#69380020] translate-x-1 duration-200" href="#">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">menu_book</span>
+<span class="font-body-md text-body-md font-bold">Rights Library</span>
+</a>
+</nav>
+<!-- Footer Nav -->
+<div class="mt-auto flex flex-col gap-sm border-t border-outline-variant pt-md">
+<a class="flex items-center gap-sm text-on-surface-variant p-md hover:bg-surface-container-low transition-colors rounded-xl" href="#">
+<span class="material-symbols-outlined">settings</span>
+<span class="font-body-md text-body-md">Settings</span>
+</a>
+<a class="flex items-center gap-sm text-on-surface-variant p-md hover:bg-surface-container-low transition-colors rounded-xl" href="#">
+<span class="material-symbols-outlined">contact_support</span>
+<span class="font-body-md text-body-md">Support</span>
+</a>
+<button class="mt-md bg-primary-container text-on-primary-container rounded-xl p-md neo-outset font-body-md text-body-md font-bold w-full text-center hover:opacity-80 transition-opacity flex items-center justify-center gap-sm active:neo-inset active:scale-95 duration-150">
+<span class="material-symbols-outlined">add</span>
+                    Start New Query
+                </button>
+</div>
+</div>
+</aside>
+<!-- Main Content Wrapper -->
+<div class="flex-1 flex flex-col h-screen overflow-hidden md:ml-72 bg-surface">
+<!-- TopAppBar -->
+<header class="w-full h-20 flex items-center bg-surface shadow-[8px_8px_16px_#E3DED1,-8px_-8px_16px_#FFFFFF] sticky top-0 z-40">
+<div class="flex justify-between items-center px-gutter w-full max-w-screen-xl mx-auto">
+<div class="flex items-center gap-sm md:hidden">
+<span class="material-symbols-outlined text-primary text-h2 cursor-pointer">menu</span>
+</div>
+<div class="font-h3 text-h3 font-bold text-primary">NyayaSwasth</div>
+<div class="flex items-center gap-md">
+<button class="text-primary hover:opacity-80 transition-opacity active:scale-95 duration-150 w-10 h-10 rounded-full flex items-center justify-center neo-outset-sm">
+<span class="material-symbols-outlined">notifications</span>
+</button>
+<button class="text-primary hover:opacity-80 transition-opacity active:scale-95 duration-150 w-10 h-10 rounded-full flex items-center justify-center neo-outset-sm">
+<span class="material-symbols-outlined">help</span>
+</button>
+<div class="hidden md:block w-10 h-10 rounded-full neo-outset overflow-hidden border-2 border-surface">
+<img alt="User profile photo" class="w-full h-full object-cover" data-alt="A close up portrait of a South Asian woman with a calm, reassuring expression. The lighting is soft and warm, casting a gentle glow on her face, consistent with a warm cream, neomorphic UI aesthetic. She is framed against a bright, airy background." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCPfMUIlLIzt9g-N_g7cbdTiZTfzGTYhZbaiDZp4F2DLXPop34VoovWveLANIkJU9c7bEYHZ6PzbcYgo-E9pROaYhBgqq7UASs5tfgKPnFTyUc2e4FUylZofNZLEfVxVgdpjQL_hSG22vZy_8io45dKp1FiU3UCRWH_4h1iJyJawW0ucQxyF3m5agyFAwod7FImr1r28d12l-gAbgntQHA600WhxCUU8LCPZQ5ddwbDh1UfOtjoOqvWXLkYaqFxgzLaszJqgiP6Qh7P"/>
+</div>
+</div>
+</div>
+</header>
+<!-- Main Scrollable Canvas -->
+<main class="flex-1 overflow-y-auto p-gutter lg:p-lg pb-xl">
+<div class="max-w-screen-xl mx-auto">
+<!-- Page Header & Filters -->
+<div class="mb-lg">
+<h1 class="font-h1 text-h1 text-on-surface mb-xs">Document Templates</h1>
+<p class="font-body-lg text-body-lg text-on-surface-variant mb-md max-w-2xl">
+                        Access professionally drafted legal templates designed specifically for healthcare grievances and patient rights enforcement.
+                    </p>
+<!-- Filter Pills -->
+<div class="flex flex-wrap gap-sm mt-md">
+<button class="px-md py-sm rounded-full font-body-md text-body-md bg-surface text-primary font-bold neo-inset">
+                            All Templates
+                        </button>
+<button class="px-md py-sm rounded-full font-body-md text-body-md bg-surface text-on-surface-variant hover:text-primary transition-colors neo-outset-sm hover:opacity-80 active:neo-inset">
+                            Negligence
+                        </button>
+<button class="px-md py-sm rounded-full font-body-md text-body-md bg-surface text-on-surface-variant hover:text-primary transition-colors neo-outset-sm hover:opacity-80 active:neo-inset">
+                            Billing Disputes
+                        </button>
+<button class="px-md py-sm rounded-full font-body-md text-body-md bg-surface text-on-surface-variant hover:text-primary transition-colors neo-outset-sm hover:opacity-80 active:neo-inset">
+                            Right to Information
+                        </button>
+<button class="px-md py-sm rounded-full font-body-md text-body-md bg-surface text-on-surface-variant hover:text-primary transition-colors neo-outset-sm hover:opacity-80 active:neo-inset">
+                            Medical Records
+                        </button>
+</div>
+</div>
+<!-- Template Grid -->
+<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-lg">
+<!-- Card 1 -->
+<div class="bg-surface rounded-xl p-md neo-outset flex flex-col hover:scale-[1.01] transition-transform duration-300 cursor-pointer">
+<div class="flex justify-between items-start mb-md">
+<div class="w-12 h-12 rounded-full neo-inset flex items-center justify-center text-primary-container">
+<span class="material-symbols-outlined text-[28px]">local_hospital</span>
+</div>
+<span class="px-sm py-xs rounded-full font-label-caps text-label-caps uppercase tracking-widest bg-surface-container-high text-primary-container neo-outset-sm">
+                                Negligence
+                            </span>
+</div>
+<h3 class="font-h3 text-h3 text-primary mb-xs">Hospital Grievance Notice</h3>
+<p class="font-label-caps text-label-caps text-on-surface-variant uppercase mb-sm">To: Chief Medical Officer</p>
+<p class="font-body-md text-body-md text-on-surface-variant flex-1 line-clamp-3">
+                            A formal first-step communication to hospital administration outlining specific complaints regarding standard of care, staff behavior, or facility issues.
+                        </p>
+<button class="mt-md bg-primary-container text-on-primary-container rounded-full px-md py-sm font-label-caps text-label-caps uppercase inline-flex items-center justify-center gap-xs neo-outset-sm hover:opacity-80 transition-opacity active:neo-inset self-start">
+                            Use Template <span class="material-symbols-outlined text-[16px]">arrow_forward</span>
+</button>
+</div>
+<!-- Card 2 -->
+<div class="bg-surface rounded-xl p-md neo-outset flex flex-col hover:scale-[1.01] transition-transform duration-300 cursor-pointer">
+<div class="flex justify-between items-start mb-md">
+<div class="w-12 h-12 rounded-full neo-inset flex items-center justify-center text-secondary">
+<span class="material-symbols-outlined text-[28px]">gavel</span>
+</div>
+<span class="px-sm py-xs rounded-full font-label-caps text-label-caps uppercase tracking-widest bg-secondary-fixed text-on-secondary-fixed neo-outset-sm">
+                                Malpractice
+                            </span>
+</div>
+<h3 class="font-h3 text-h3 text-primary mb-xs">State Medical Council Complaint</h3>
+<p class="font-label-caps text-label-caps text-on-surface-variant uppercase mb-sm">To: Disciplinary Committee</p>
+<p class="font-body-md text-body-md text-on-surface-variant flex-1 line-clamp-3">
+                            Official format for reporting professional misconduct or gross negligence by a registered medical practitioner to the statutory state authority.
+                        </p>
+<button class="mt-md bg-primary-container text-on-primary-container rounded-full px-md py-sm font-label-caps text-label-caps uppercase inline-flex items-center justify-center gap-xs neo-outset-sm hover:opacity-80 transition-opacity active:neo-inset self-start">
+                            Use Template <span class="material-symbols-outlined text-[16px]">arrow_forward</span>
+</button>
+</div>
+<!-- Card 3 -->
+<div class="bg-surface rounded-xl p-md neo-outset flex flex-col hover:scale-[1.01] transition-transform duration-300 cursor-pointer">
+<div class="flex justify-between items-start mb-md">
+<div class="w-12 h-12 rounded-full neo-inset flex items-center justify-center text-tertiary">
+<span class="material-symbols-outlined text-[28px]">receipt_long</span>
+</div>
+<span class="px-sm py-xs rounded-full font-label-caps text-label-caps uppercase tracking-widest bg-tertiary-fixed text-on-tertiary-fixed neo-outset-sm">
+                                Billing
+                            </span>
+</div>
+<h3 class="font-h3 text-h3 text-primary mb-xs">Consumer Forum Petition</h3>
+<p class="font-label-caps text-label-caps text-on-surface-variant uppercase mb-sm">To: District Commission</p>
+<p class="font-body-md text-body-md text-on-surface-variant flex-1 line-clamp-3">
+                            Draft petition under the Consumer Protection Act for deficiency in medical services, excessive billing, or unfair trade practices by healthcare providers.
+                        </p>
+<button class="mt-md bg-primary-container text-on-primary-container rounded-full px-md py-sm font-label-caps text-label-caps uppercase inline-flex items-center justify-center gap-xs neo-outset-sm hover:opacity-80 transition-opacity active:neo-inset self-start">
+                            Use Template <span class="material-symbols-outlined text-[16px]">arrow_forward</span>
+</button>
+</div>
+<!-- Card 4 -->
+<div class="bg-surface rounded-xl p-md neo-outset flex flex-col hover:scale-[1.01] transition-transform duration-300 cursor-pointer">
+<div class="flex justify-between items-start mb-md">
+<div class="w-12 h-12 rounded-full neo-inset flex items-center justify-center text-primary">
+<span class="material-symbols-outlined text-[28px]">find_in_page</span>
+</div>
+<span class="px-sm py-xs rounded-full font-label-caps text-label-caps uppercase tracking-widest bg-surface-container-high text-on-surface-variant neo-outset-sm">
+                                Records
+                            </span>
+</div>
+<h3 class="font-h3 text-h3 text-primary mb-xs">RTI Application</h3>
+<p class="font-label-caps text-label-caps text-on-surface-variant uppercase mb-sm">To: Public Information Officer</p>
+<p class="font-body-md text-body-md text-on-surface-variant flex-1 line-clamp-3">
+                            Standard application to request medical records, post-mortem reports, or procedural details from government hospitals under the Right to Information Act.
+                        </p>
+<button class="mt-md bg-primary-container text-on-primary-container rounded-full px-md py-sm font-label-caps text-label-caps uppercase inline-flex items-center justify-center gap-xs neo-outset-sm hover:opacity-80 transition-opacity active:neo-inset self-start">
+                            Use Template <span class="material-symbols-outlined text-[16px]">arrow_forward</span>
+</button>
+</div>
+<!-- Card 5 -->
+<div class="bg-surface rounded-xl p-md neo-outset flex flex-col hover:scale-[1.01] transition-transform duration-300 cursor-pointer">
+<div class="flex justify-between items-start mb-md">
+<div class="w-12 h-12 rounded-full neo-inset flex items-center justify-center text-primary">
+<span class="material-symbols-outlined text-[28px]">folder_shared</span>
+</div>
+<span class="px-sm py-xs rounded-full font-label-caps text-label-caps uppercase tracking-widest bg-surface-container-high text-on-surface-variant neo-outset-sm">
+                                Records
+                            </span>
+</div>
+<h3 class="font-h3 text-h3 text-primary mb-xs">Medical Records Request</h3>
+<p class="font-label-caps text-label-caps text-on-surface-variant uppercase mb-sm">To: Hospital Administration</p>
+<p class="font-body-md text-body-md text-on-surface-variant flex-1 line-clamp-3">
+                            Formal demand letter citing patient rights to obtain complete copies of indoor case papers, test reports, and discharge summaries from private facilities.
+                        </p>
+<button class="mt-md bg-primary-container text-on-primary-container rounded-full px-md py-sm font-label-caps text-label-caps uppercase inline-flex items-center justify-center gap-xs neo-outset-sm hover:opacity-80 transition-opacity active:neo-inset self-start">
+                            Use Template <span class="material-symbols-outlined text-[16px]">arrow_forward</span>
+</button>
+</div>
+<!-- Empty State / Request New Template (Styled as a card to fit grid) -->
+<div class="bg-surface rounded-xl p-md neo-inset flex flex-col items-center justify-center text-center min-h-[300px] border-2 border-dashed border-outline-variant opacity-80">
+<div class="w-16 h-16 rounded-full bg-surface neo-outset flex items-center justify-center text-outline mb-md">
+<span class="material-symbols-outlined text-[32px]">post_add</span>
+</div>
+<h3 class="font-h3 text-h3 text-on-surface-variant mb-xs">Can't find what you need?</h3>
+<p class="font-body-md text-body-md text-on-surface-variant mb-md max-w-[200px]">
+                            Request a custom document template from our legal experts.
+                        </p>
+<button class="bg-surface text-primary rounded-full px-md py-sm font-label-caps text-label-caps uppercase inline-flex items-center justify-center neo-outset-sm hover:opacity-80 transition-opacity active:neo-inset">
+                            Request Template
+                        </button>
+</div>
+</div>
+</div>
+</main>
+</div>
+</body></html>

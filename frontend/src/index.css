@@ -1,0 +1,32 @@
+@import "tailwindcss";
+@config "../tailwind.config.js";
+
+@layer base {
+  body {
+    @apply bg-background text-on-background font-body-md text-body-md min-h-screen flex flex-col;
+  }
+}
+
+@layer utilities {
+  .neo-outset {
+    box-shadow: 16px 16px 32px #E3DED1, -16px -16px 32px #FFFFFF;
+  }
+  .neo-inset {
+    box-shadow: inset 8px 8px 16px #E3DED1, inset -8px -8px 16px #FFFFFF;
+  }
+  .neo-btn-outset {
+    box-shadow: 8px 8px 16px #E3DED1, -8px -8px 16px #FFFFFF;
+  }
+  .neo-btn-outset:active {
+    box-shadow: inset 4px 4px 8px rgba(0,0,0,0.1), inset -4px -4px 8px rgba(255,255,255,0.7);
+  }
+  .neomorph-outset {
+    box-shadow: 10px 10px 20px #E3DED1, -10px -10px 20px #FFFFFF;
+  }
+  .neomorph-inset {
+    box-shadow: inset 6px 6px 12px #E3DED1, inset -6px -6px 12px #FFFFFF;
+  }
+  .neomorph-button:active {
+    box-shadow: inset 4px 4px 8px rgba(0,0,0,0.1), inset -4px -4px 8px rgba(255,255,255,0.8);
+  }
+}

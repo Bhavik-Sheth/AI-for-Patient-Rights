@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>NyayaSwasth - Patient Portal</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700&amp;family=Inter:wght@400;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+          darkMode: "class",
+          theme: {
+            extend: {
+              "colors": {
+                      "on-secondary-fixed": "#00006e",
+                      "on-tertiary-fixed-variant": "#035300",
+                      "background": "#fff8f5",
+                      "surface-dim": "#e8d7cb",
+                      "on-secondary": "#ffffff",
+                      "secondary-fixed": "#e0e0ff",
+                      "primary-fixed-dim": "#ffb77a",
+                      "outline-variant": "#dbc2b0",
+                      "surface-container-high": "#f7e5d9",
+                      "surface-container-low": "#fff1e8",
+                      "on-secondary-container": "#1b218f",
+                      "on-error": "#ffffff",
+                      "error": "#ba1a1a",
+                      "primary-container": "#ff9933",
+                      "surface-tint": "#8f4e00",
+                      "on-primary-fixed": "#2e1500",
+                      "primary-fixed": "#ffdcc2",
+                      "tertiary-container": "#5dc849",
+                      "secondary": "#4b53bc",
+                      "on-primary-container": "#693800",
+                      "surface-bright": "#fff8f5",
+                      "on-tertiary": "#ffffff",
+                      "on-background": "#231a13",
+                      "on-surface": "#231a13",
+                      "inverse-surface": "#392e27",
+                      "on-primary-fixed-variant": "#6d3a00",
+                      "surface-container-lowest": "#ffffff",
+                      "tertiary": "#056e00",
+                      "secondary-container": "#8991fe",
+                      "surface-container-highest": "#f1dfd3",
+                      "surface-container": "#fdebdf",
+                      "outline": "#887364",
+                      "on-tertiary-fixed": "#012200",
+                      "inverse-primary": "#ffb77a",
+                      "on-primary": "#ffffff",
+                      "primary": "#8f4e00",
+                      "on-tertiary-container": "#035000",
+                      "error-container": "#ffdad6",
+                      "on-secondary-fixed-variant": "#3239a3",
+                      "tertiary-fixed": "#8dfc75",
+                      "on-error-container": "#93000a",
+                      "tertiary-fixed-dim": "#72de5c",
+                      "secondary-fixed-dim": "#bfc2ff",
+                      "surface-variant": "#f1dfd3",
+                      "on-surface-variant": "#554336",
+                      "surface": "#fff8f5",
+                      "inverse-on-surface": "#ffeee2"
+              },
+              "borderRadius": {
+                      "DEFAULT": "0.25rem",
+                      "lg": "0.5rem",
+                      "xl": "0.75rem",
+                      "full": "9999px"
+              },
+              "spacing": {
+                      "sm": "12px",
+                      "gutter": "24px",
+                      "lg": "40px",
+                      "xs": "4px",
+                      "margin": "32px",
+                      "md": "24px",
+                      "base": "8px",
+                      "xl": "64px"
+              },
+              "fontFamily": {
+                      "h3": [
+                              "Manrope"
+                      ],
+                      "h2": [
+                              "Manrope"
+                      ],
+                      "body-lg": [
+                              "Inter"
+                      ],
+                      "label-caps": [
+                              "Inter"
+                      ],
+                      "h1": [
+                              "Manrope"
+                      ],
+                      "body-md": [
+                              "Inter"
+                      ]
+              },
+              "fontSize": {
+                      "h3": [
+                              "24px",
+                              {
+                                      "lineHeight": "1.4",
+                                      "fontWeight": "600"
+                              }
+                      ],
+                      "h2": [
+                              "32px",
+                              {
+                                      "lineHeight": "1.3",
+                                      "fontWeight": "600"
+                              }
+                      ],
+                      "body-lg": [
+                              "18px",
+                              {
+                                      "lineHeight": "1.6",
+                                      "fontWeight": "400"
+                              }
+                      ],
+                      "label-caps": [
+                              "12px",
+                              {
+                                      "lineHeight": "1.0",
+                                      "letterSpacing": "0.05em",
+                                      "fontWeight": "700"
+                              }
+                      ],
+                      "h1": [
+                              "40px",
+                              {
+                                      "lineHeight": "1.2",
+                                      "letterSpacing": "-0.02em",
+                                      "fontWeight": "700"
+                              }
+                      ],
+                      "body-md": [
+                              "16px",
+                              {
+                                      "lineHeight": "1.6",
+                                      "fontWeight": "400"
+                              }
+                      ]
+              }
+      },
+          },
+        }
+      </script>
+</head>
+<body class="bg-background text-on-background font-body-md text-body-md min-h-screen flex flex-col">
+<!-- TopAppBar -->
+<header class="w-full h-20 flex items-center px-gutter bg-surface dark:bg-background shadow-[0px_4px_16px_#E3DED1] dark:shadow-none z-50 sticky top-0">
+<div class="flex items-center justify-between w-full max-w-screen-xl mx-auto">
+<div class="flex items-center gap-xl">
+<h1 class="font-h3 text-h3 font-bold text-primary">NyayaSwasth</h1>
+<nav class="hidden md:flex gap-sm">
+<a class="flex items-center gap-sm bg-primary-container text-on-primary-container rounded-xl px-md py-sm shadow-[inset_4px_4px_8px_#69380020]" href="#">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">home</span>
+                Home
+            </a>
+<a class="flex items-center gap-sm text-on-surface-variant px-md py-sm hover:bg-surface-container-low transition-colors rounded-xl" href="#">
+<span class="material-symbols-outlined">chat_bubble</span>
+                My Cases
+            </a>
+<a class="flex items-center gap-sm text-on-surface-variant px-md py-sm hover:bg-surface-container-low transition-colors rounded-xl" href="#">
+<span class="material-symbols-outlined">account_tree</span>
+                Enforcement
+            </a>
+</nav>
+</div>
+<div class="flex items-center gap-md">
+<button class="w-10 h-10 rounded-full flex items-center justify-center text-on-surface-variant hover:opacity-80 transition-opacity active:scale-95 duration-150 shadow-[4px_4px_8px_#E3DED1,-4px_-4px_8px_#FFFFFF]">
+<span class="material-symbols-outlined">notifications</span>
+</button>
+<button class="w-10 h-10 rounded-full flex items-center justify-center text-on-surface-variant hover:opacity-80 transition-opacity active:scale-95 duration-150 shadow-[4px_4px_8px_#E3DED1,-4px_-4px_8px_#FFFFFF]">
+<span class="material-symbols-outlined">help</span>
+</button>
+<img alt="Patient profile avatar" class="w-10 h-10 rounded-full object-cover shadow-[2px_2px_4px_#E3DED1,-2px_-2px_4px_#FFFFFF]" data-alt="A close-up portrait of a professional Indian woman in her mid-30s, looking directly at the camera with a calm, reassuring smile. She has dark hair styled neatly. The lighting is soft and flattering, creating a bright, optimistic light-mode aesthetic. The background is a blurred, warm cream color that matches a neomorphic UI palette. The overall mood is approachable, empathetic, and trustworthy." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCRaZFqhWRXQL5NMqwDJHHG9di0Gfd0HHmbGBhFz2MudWEy5McN179NaIt1HQr-KNzHzbN2-eB83bwTwSCxZg1J4lEy9maPrCp4146bQSuUX8N4RQuYzgD8_0eQCPtpmFYJJV8o0iGpV1dUJTBNBXfRAPiyI_NomxprL55llkmQdqW_-OvLU1bEQW1gsr32BxfYb1c2U_hyJzbkkNAu_MIJvYvZa56HLMO_XI5zhkZ2Ki_CYQk2Tqho6XE80Q5jBTqkXVSDMFOKG-Qi"/>
+</div>
+</div>
+</header>
+<!-- Main Content Area -->
+<main class="flex-1 flex flex-col min-h-screen bg-background">
+<div class="p-xl max-w-screen-xl mx-auto w-full flex-1 flex flex-col gap-lg mt-md">
+<!-- Context Header -->
+<div class="flex items-center justify-between">
+<div>
+<h2 class="font-h1 text-h1 text-on-background mb-xs">How can we help today?</h2>
+<p class="font-body-lg text-body-lg text-on-surface-variant">Describe your situation or select an existing case to continue.</p>
+</div>
+<!-- State Context Chip -->
+<div class="flex items-center gap-sm bg-surface-container-high rounded-full px-md py-sm shadow-[inset_4px_4px_8px_#E3DED1,inset_-4px_-4px_8px_#FFFFFF]">
+<span class="material-symbols-outlined text-primary">location_on</span>
+<span class="font-body-md text-body-md text-on-surface">Maharashtra (MH)</span>
+<button class="ml-sm text-primary hover:opacity-80">
+<span class="material-symbols-outlined text-sm">edit</span>
+</button>
+</div>
+</div>
+<!-- Main Query Interface (Bento Grid Style) -->
+<div class="grid grid-cols-12 gap-lg mt-md">
+<!-- Query Input Area (Spans 8 cols) -->
+<div class="bg-surface rounded-2xl shadow-[10px_10px_20px_#E3DED1,-10px_-10px_20px_#FFFFFF] p-lg flex flex-col col-span-12">
+<!-- Case Selector Tabs -->
+<div class="flex gap-md mb-lg">
+<button class="px-lg py-sm rounded-full bg-primary-container text-on-primary-container font-h3 text-h3 shadow-[inset_4px_4px_8px_#69380020]">
+                            New Case
+                        </button>
+<button class="px-lg py-sm rounded-full bg-surface text-on-surface-variant font-h3 text-h3 shadow-[4px_4px_8px_#E3DED1,-4px_-4px_8px_#FFFFFF] hover:opacity-80 transition-opacity">
+                            Existing Case
+                        </button>
+</div>
+<!-- Input Field -->
+<div class="flex-1 flex flex-col relative">
+<label class="sr-only" for="query-input">Describe your legal issue</label>
+<textarea class="w-full flex-1 min-h-[160px] bg-surface-container-low rounded-xl p-md font-body-lg text-body-lg text-on-background shadow-[inset_6px_6px_12px_#E3DED1,inset_-6px_-6px_12px_#FFFFFF] border-none focus:ring-0 resize-none outline-none placeholder-on-surface-variant/50" id="query-input" placeholder="E.g., I was denied treatment at a local clinic because I didn't have my ID card..."></textarea>
+<div class="absolute bottom-md right-md flex items-center gap-sm">
+<button class="w-12 h-12 rounded-full bg-surface text-on-surface-variant shadow-[4px_4px_8px_#E3DED1,-4px_-4px_8px_#FFFFFF] flex items-center justify-center hover:opacity-80 active:shadow-[inset_2px_2px_4px_#E3DED1]">
+<span class="material-symbols-outlined">mic</span>
+</button>
+<button class="w-12 h-12 rounded-full bg-surface text-on-surface-variant shadow-[4px_4px_8px_#E3DED1,-4px_-4px_8px_#FFFFFF] flex items-center justify-center hover:opacity-80 active:shadow-[inset_2px_2px_4px_#E3DED1]">
+<span class="material-symbols-outlined">attach_file</span>
+</button>
+<button class="px-lg h-12 rounded-full bg-primary-container text-on-primary-container font-h3 text-h3 shadow-[4px_4px_8px_#E3DED1,-4px_-4px_8px_#FFFFFF] flex items-center justify-center gap-xs hover:opacity-80 active:shadow-[inset_4px_4px_8px_#69380020] ml-sm">
+                                Analyze
+                                <span class="material-symbols-outlined">arrow_forward</span>
+</button>
+</div>
+</div>
+</div><div class="col-span-12 grid grid-cols-1 md:grid-cols-2 gap-lg mt-lg">
+<!-- Quick Actions Horizontal -->
+<div class="bg-surface rounded-2xl shadow-[10px_10px_20px_#E3DED1,-10px_-10px_20px_#FFFFFF] p-lg">
+<h3 class="font-h3 text-h3 text-on-background mb-md">Quick Actions</h3>
+<div class="grid grid-cols-1 sm:grid-cols-2 gap-md">
+<button class="w-full text-left p-md rounded-xl bg-surface shadow-[inset_4px_4px_8px_#E3DED1,inset_-4px_-4px_8px_#FFFFFF] hover:bg-surface-container-low transition-colors flex items-center gap-md">
+<div class="w-10 h-10 rounded-full bg-tertiary-container/20 text-tertiary flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">medical_services</span>
+</div>
+<div>
+<div class="font-body-lg text-body-lg text-on-surface">Emergency Rights</div>
+<div class="font-label-caps text-label-caps text-on-surface-variant">View immediate protections</div>
+</div>
+</button>
+<button class="w-full text-left p-md rounded-xl bg-surface shadow-[4px_4px_8px_#E3DED1,-4px_-4px_8px_#FFFFFF] hover:opacity-80 transition-opacity flex items-center gap-md">
+<div class="w-10 h-10 rounded-full bg-secondary-container/20 text-secondary flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined">description</span>
+</div>
+<div>
+<div class="font-body-lg text-body-lg text-on-surface">Document Templates</div>
+<div class="font-label-caps text-label-caps text-on-surface-variant">Draft formal complaints</div>
+</div>
+</button>
+</div>
+</div>
+<!-- Recent Activity Summary Horizontal -->
+<div class="bg-surface rounded-2xl shadow-[10px_10px_20px_#E3DED1,-10px_-10px_20px_#FFFFFF] p-lg">
+<h3 class="font-h3 text-h3 text-on-background mb-md">Recent Insights</h3>
+<div class="relative pl-md border-l-2 border-surface-variant space-y-md">
+<div class="relative">
+<div class="absolute -left-[23px] top-1 w-3 h-3 rounded-full bg-primary-container border-2 border-surface"></div>
+<p class="font-body-md text-body-md text-on-surface">Drafted Right to Information (RTI) request for hospital records.</p>
+<span class="font-label-caps text-label-caps text-on-surface-variant mt-xs block">Yesterday</span>
+</div>
+<div class="relative">
+<div class="absolute -left-[23px] top-1 w-3 h-3 rounded-full bg-surface-variant border-2 border-surface"></div>
+<p class="font-body-md text-body-md text-on-surface-variant">Reviewed standard of care guidelines for rural clinics.</p>
+<span class="font-label-caps text-label-caps text-on-surface-variant mt-xs block">Oct 12, 2023</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Suggested Topics / Quick Actions (Spans 4 cols) -->
+</div>
+</div>
+</main>
+</body></html>
