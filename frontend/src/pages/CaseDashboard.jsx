@@ -1,13 +1,11 @@
 import { useState, useEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { UserButton, useUser } from '@clerk/clerk-react';
 import FileAttachmentModal from '../components/FileAttachmentModal';
 import PDFExportModal from '../components/PDFExportModal';
 import { api, streamRequest } from '../api';
 
 export default function CaseDashboard() {
   const { id } = useParams();
-  const { user } = useUser();
   const [caseData, setCaseData] = useState(null);
   const [isEditingName, setIsEditingName] = useState(false);
   const [editedName, setEditedName] = useState('');
@@ -17,47 +15,77 @@ export default function CaseDashboard() {
   const [showLegalModal, setShowLegalModal] = useState(false);
   const [showFileModal, setShowFileModal] = useState(false);
   const [expandedSteps, setExpandedSteps] = useState({});
-  const [activeStep, setActiveStep] = useState(1);
   const [chatInput, setChatInput] = useState('');
   const [messages, setMessages] = useState([]);
-  const [suggestions, setSuggestions] = useState([
-    "Provide more details about the incident to get specific legal suggestions."
-  ]);
+
+  // Suggestions state
+  const [suggestions, setSuggestions] = useState(null);
+  const [generatingSuggestions, setGeneratingSuggestions] = useState(false);
   const [editingIndex, setEditingIndex] = useState(null);
   const [editValue, setEditValue] = useState("");
 
-  useEffect(() => {
-    const fetchData = async () => {
-      try {
-        const [caseRes, timelineRes] = await Promise.all([
-          api.get(`/cases/${id}`),
-          api.get(`/cases/${id}/timeline`)
-        ]);
-        setCaseData(caseRes);
-        setTimeline(timelineRes);
-        
-        if (caseRes.queries && caseRes.queries.length > 0) {
-          const msgs = [];
-          caseRes.queries.forEach(q => {
-            msgs.push({ role: 'user', content: q.user_query });
-            msgs.push({ role: 'assistant', content: q.llm_response });
-          });
-          setMessages(prev => prev.length === 0 ? msgs : prev);
-        }
+  const fetchData = async () => {
+    try {
+      const [caseRes, timelineRes] = await Promise.all([
+        api.get(`/cases/${id}`),
+        api.get(`/cases/${id}/timeline`)
+      ]);
+      setCaseData(caseRes);
+      setTimeline(timelineRes);
+      
+      if (caseRes.suggested_actions) {
+        setSuggestions(caseRes.suggested_actions);
+      }
+      
+      if (caseRes.queries && caseRes.queries.length > 0) {
+        const msgs = [];
+        caseRes.queries.forEach(q => {
+          msgs.push({ role: 'user', content: q.user_query });
+          msgs.push({ role: 'assistant', content: q.llm_response });
+        });
+        setMessages(msgs);
+      }
 
+      return caseRes;
+    } catch (error) {
+      console.error("Failed to fetch case data:", error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchData().then((caseRes) => {
+      if (caseRes) {
         const initialQuery = localStorage.getItem(`initial_query_${id}`);
         if (initialQuery && (!caseRes.queries || caseRes.queries.length === 0)) {
           localStorage.removeItem(`initial_query_${id}`);
           sendQuery(initialQuery);
         }
-      } catch (error) {
-        console.error("Failed to fetch case data:", error);
-      } finally {
-        setLoading(false);
       }
-    };
-    fetchData();
+    });
   }, [id]);
+
+  // Auto-enforce logic
+  useEffect(() => {
+    if (caseData && caseData.grievance_type && !caseData.enforcement) {
+      const loadPathway = async () => {
+        try {
+          const response = await api.post('/enforce', {
+            grievance_type: caseData.grievance_type,
+            state_code: caseData.state_code || 'MH',
+            case_id: id
+          });
+          setCaseData(prev => ({ ...prev, enforcement: response }));
+          const timelineRes = await api.get(`/cases/${id}/timeline`);
+          setTimeline(timelineRes);
+        } catch (err) {
+          console.error("Failed to load enforcement pathway", err);
+        }
+      };
+      loadPathway();
+    }
+  }, [caseData?.grievance_type, caseData?.enforcement, id]);
 
   const sendQuery = async (text) => {
     const userMsg = { role: 'user', content: text };
@@ -74,25 +102,21 @@ export default function CaseDashboard() {
         })
       }, (chunk) => {
         setMessages(prev => {
-          if (prev.length === 0) return prev;
           const newMsgs = [...prev];
-          const lastIdx = newMsgs.length - 1;
-          newMsgs[lastIdx] = { ...newMsgs[lastIdx], content: newMsgs[lastIdx].content + chunk };
+          newMsgs[newMsgs.length - 1].content += chunk;
           return newMsgs;
         });
       }, (metadata) => {
         console.log("Stream Metadata:", metadata);
       });
       
-      const timelineRes = await api.get(`/cases/${id}/timeline`);
-      setTimeline(timelineRes);
+      // Refresh case to get updated grievance_type and timeline
+      await fetchData();
     } catch (error) {
       console.error("Streaming error:", error);
       setMessages(prev => {
-        if (prev.length === 0) return prev;
         const newMsgs = [...prev];
-        const lastIdx = newMsgs.length - 1;
-        newMsgs[lastIdx] = { ...newMsgs[lastIdx], content: "Sorry, I encountered an error while processing your request." };
+        newMsgs[newMsgs.length - 1].content = "Sorry, I encountered an error while processing your request.";
         return newMsgs;
       });
     }
@@ -115,14 +139,46 @@ export default function CaseDashboard() {
     sendQuery(text);
   };
 
-  const handleAcknowledgeProceed = async () => {
+  const handleGenerateSuggestions = async () => {
+    setGeneratingSuggestions(true);
     try {
-      await api.patch(`/cases/${id}`, { status: 'in_progress' });
-      setActiveStep(prev => Math.min(prev + 1, 4));
+      const res = await api.post(`/cases/${id}/suggest-actions`, {});
+      setSuggestions(res);
       const timelineRes = await api.get(`/cases/${id}/timeline`);
       setTimeline(timelineRes);
     } catch (error) {
-      console.error("Failed to proceed:", error);
+      console.error("Failed to generate suggestions", error);
+    } finally {
+      setGeneratingSuggestions(false);
+    }
+  };
+
+  const handleAcknowledgeProceed = async () => {
+    if (!suggestions) return;
+    try {
+      const edits = suggestions.suggested_actions.map(s => ({
+        order: s.order,
+        patient_edited_text: s.action_text
+      }));
+      
+      await api.post(`/cases/${id}/acknowledge`, {
+        suggestion_id: suggestions.suggestion_id,
+        patient_edited_actions: edits
+      });
+      
+      // Refresh data
+      await fetchData();
+    } catch (error) {
+      console.error("Failed to acknowledge:", error);
+    }
+  };
+
+  const markStepDone = async (stepId) => {
+    try {
+      await api.patch(`/cases/${id}/enforcement/steps/${stepId}`, { status: 'done' });
+      await fetchData(); // Refetches everything including computed deadlines
+    } catch (err) {
+      console.error("Failed to mark step done", err);
     }
   };
 
@@ -133,13 +189,15 @@ export default function CaseDashboard() {
   if (loading) return <div className="flex-1 flex items-center justify-center"><div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div></div>;
   if (!caseData) return <div className="p-xl text-center">Case not found.</div>;
 
+  const enforcement = caseData.enforcement;
+
   return (
     <div className="max-w-screen-xl mx-auto px-gutter py-xl flex flex-col md:flex-row gap-lg w-full">
       <div className="flex-1 flex flex-col gap-lg">
         <section className="bg-surface rounded-xl p-lg shadow-[16px_16px_32px_#E3DED1,-16px_-16px_32px_#FFFFFF]">
           <div className="flex items-start justify-between mb-md">
             <div>
-              <h2 className="font-h2 text-h2 text-primary mb-sm">{caseData.grievance_type || 'Case'} #{caseData.case_id}</h2>
+              <h2 className="font-h2 text-h2 text-primary mb-sm">{caseData.grievance_type || 'Unclassified Case'} #{caseData.case_id.substring(0, 8)}</h2>
               <div className="flex items-center gap-sm">
                 <span className="inline-flex items-center px-sm py-xs rounded-full bg-tertiary-container text-on-tertiary-container font-label-caps text-label-caps">
                   <span className="material-symbols-outlined text-[16px] mr-xs">check_circle</span> {caseData.status}
@@ -200,20 +258,8 @@ export default function CaseDashboard() {
           <div className="flex flex-col gap-md mb-md flex-1 overflow-y-auto max-h-[500px] pr-sm">
             {messages.map((msg, idx) => (
               <div key={idx} className={`flex items-start gap-sm ${msg.role === 'user' ? 'flex-row-reverse' : ''}`}>
-                <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 shadow-[inset_2px_2px_4px_rgba(0,0,0,0.1)] overflow-hidden ${msg.role === 'user' ? 'bg-secondary-container text-on-secondary-container' : 'bg-primary-container text-on-primary-container'}`}>
-                  {msg.role === 'user' ? (
-                    user?.imageUrl ? (
-                      <img src={user.imageUrl} alt="User" className="w-full h-full object-cover" />
-                    ) : (
-                      <span className="material-symbols-outlined text-[18px]">person</span>
-                    )
-                  ) : (
-                    <img 
-                      src="https://lh3.googleusercontent.com/aida-public/AB6AXuCRaZFqhWRXQL5NMqwDJHHG9di0Gfd0HHmbGBhFz2MudWEy5McN179NaIt1HQr-KNzHzbN2-eB83bwTwSCxZg1J4lEy9maPrCp4146bQSuUX8N4RQuYzgD8_0eQCPtpmFYJJV8o0iGpV1dUJTBNBXfRAPiyI_NomxprL55llkmQdqW_-OvLU1bEQW1gsr32BxfYb1c2U_hyJzbkkNAu_MIJvYvZa56HLMO_XI5zhkZ2Ki_CYQk2Tqho6XE80Q5jBTqkXVSDMFOKG-Qi" 
-                      alt="NyayaSwasth Assistant" 
-                      className="w-full h-full object-cover" 
-                    />
-                  )}
+                <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 shadow-[inset_2px_2px_4px_rgba(0,0,0,0.1)] ${msg.role === 'user' ? 'bg-secondary-container text-on-secondary-container' : 'bg-primary-container text-on-primary-container'}`}>
+                  <span className="material-symbols-outlined text-[18px]">{msg.role === 'user' ? 'person' : 'smart_toy'}</span>
                 </div>
                 <div className={`p-sm rounded-2xl shadow-[4px_4px_8px_#E3DED1,-4px_-4px_8px_#FFFFFF] ${msg.role === 'user' ? 'bg-primary text-on-primary rounded-tr-none' : 'bg-surface-container-high text-on-surface rounded-tl-none'}`}>
                   <p className="font-body-md whitespace-pre-wrap">{msg.content || '...'}</p>
@@ -252,92 +298,171 @@ export default function CaseDashboard() {
               <span className="material-symbols-outlined text-primary-container">lightbulb</span> Suggested Course of Action
             </h3>
           </div>
-          <ul className="flex flex-col gap-sm mb-lg relative z-10">
-            {suggestions.map((sugg, idx) => (
-              <li key={idx} className="flex items-start gap-md group">
-                <div className="mt-xs text-primary-container"><span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1" }}>arrow_right_alt</span></div>
-                {editingIndex === idx ? (
-                  <div className="flex-1 flex gap-sm items-start">
-                    <textarea 
-                      className="flex-1 bg-surface-container-lowest rounded-md p-sm text-on-surface border border-outline-variant resize-none" 
-                      value={editValue} 
-                      onChange={e => setEditValue(e.target.value)} 
-                    />
-                    <div className="flex flex-col gap-2">
-                      <button className="text-tertiary hover:bg-surface-container p-xs rounded-md" onClick={() => {
-                        const newSugg = [...suggestions];
-                        newSugg[idx] = editValue;
-                        setSuggestions(newSugg);
-                        setEditingIndex(null);
-                      }}><span className="material-symbols-outlined text-[18px]">check</span></button>
-                      <button className="text-error hover:bg-surface-container p-xs rounded-md" onClick={() => setEditingIndex(null)}><span className="material-symbols-outlined text-[18px]">close</span></button>
+          
+          {!suggestions && !generatingSuggestions && (
+             <div className="relative z-10 text-center py-md">
+               <button 
+                onClick={handleGenerateSuggestions}
+                className="bg-primary text-on-primary px-lg py-sm rounded-lg font-h3 text-h3 shadow-[4px_4px_8px_#E3DED1,-4px_-4px_8px_#FFFFFF] hover:opacity-90"
+               >
+                 Generate Action Plan
+               </button>
+             </div>
+          )}
+
+          {generatingSuggestions && (
+             <div className="relative z-10 text-center py-md">
+               <p className="text-on-surface-variant animate-pulse">Analyzing case and legal precedents...</p>
+             </div>
+          )}
+
+          {suggestions && !suggestions.acknowledged && (
+            <ul className="flex flex-col gap-sm mb-lg relative z-10">
+              {suggestions.suggested_actions.map((sugg, idx) => (
+                <li key={idx} className="flex items-start gap-md group">
+                  <div className="mt-xs text-primary-container"><span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1" }}>arrow_right_alt</span></div>
+                  {editingIndex === idx ? (
+                    <div className="flex-1 flex gap-sm items-start">
+                      <textarea 
+                        className="flex-1 bg-surface-container-lowest rounded-md p-sm text-on-surface border border-outline-variant resize-none" 
+                        value={editValue} 
+                        onChange={e => setEditValue(e.target.value)} 
+                      />
+                      <div className="flex flex-col gap-2">
+                        <button className="text-tertiary hover:bg-surface-container p-xs rounded-md" onClick={() => {
+                          const newSugg = { ...suggestions };
+                          newSugg.suggested_actions[idx].action_text = editValue;
+                          setSuggestions(newSugg);
+                          setEditingIndex(null);
+                        }}><span className="material-symbols-outlined text-[18px]">check</span></button>
+                        <button className="text-error hover:bg-surface-container p-xs rounded-md" onClick={() => setEditingIndex(null)}><span className="material-symbols-outlined text-[18px]">close</span></button>
+                      </div>
                     </div>
-                  </div>
-                ) : (
-                  <>
-                    <p className="font-body-md text-on-surface flex-1">{sugg}</p>
-                    <button 
-                      className="text-on-surface-variant hover:text-primary transition-colors p-xs rounded-full hover:bg-surface-container-highest shadow-[2px_2px_4px_#E3DED1,-2px_-2px_4px_#FFFFFF] flex items-center justify-center" 
-                      onClick={() => { setEditingIndex(idx); setEditValue(sugg); }}
-                    >
-                      <span className="material-symbols-outlined text-[18px]">edit</span>
-                    </button>
-                  </>
-                )}
-              </li>
-            ))}
-          </ul>
-          <button 
-            className="w-full md:w-auto bg-primary-container text-on-primary-container font-h3 text-h3 px-lg py-sm rounded-lg shadow-[8px_8px_16px_#E3DED1,-8px_-8px_16px_#FFFFFF] hover:shadow-[inset_4px_4px_8px_#69380020] transition-shadow relative z-10"
-            onClick={handleAcknowledgeProceed}
-          >
-            Acknowledge & Proceed
-          </button>
+                  ) : (
+                    <>
+                      <p className="font-body-md text-on-surface flex-1">{sugg.action_text}</p>
+                      <button 
+                        className="text-on-surface-variant hover:text-primary transition-colors p-xs rounded-full hover:bg-surface-container-highest shadow-[2px_2px_4px_#E3DED1,-2px_-2px_4px_#FFFFFF] flex items-center justify-center" 
+                        onClick={() => { setEditingIndex(idx); setEditValue(sugg.action_text); }}
+                      >
+                        <span className="material-symbols-outlined text-[18px]">edit</span>
+                      </button>
+                    </>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {suggestions && suggestions.acknowledged && (
+            <div className="relative z-10 py-sm">
+              <p className="text-tertiary flex items-center gap-sm font-body-lg">
+                 <span className="material-symbols-outlined">verified</span> Actions Acknowledged
+              </p>
+            </div>
+          )}
+
+          {suggestions && !suggestions.acknowledged && (
+            <button 
+              className="w-full md:w-auto bg-primary-container text-on-primary-container font-h3 text-h3 px-lg py-sm rounded-lg shadow-[8px_8px_16px_#E3DED1,-8px_-8px_16px_#FFFFFF] hover:shadow-[inset_4px_4px_8px_#69380020] transition-shadow relative z-10"
+              onClick={handleAcknowledgeProceed}
+            >
+              Acknowledge & Proceed
+            </button>
+          )}
         </section>
 
-        <section>
-          <h3 className="font-h3 text-h3 text-on-surface mb-md">Rights Invoked</h3>
-          <div className="flex flex-wrap gap-md">
-            {['Right to Safe Care', 'Duty of Care Breach', 'Right to Information'].map((right, i) => (
-              <button 
-                key={i}
-                className="bg-surface rounded-full px-md py-sm shadow-[8px_8px_16px_#E3DED1,-8px_-8px_16px_#FFFFFF] hover:shadow-[inset_4px_4px_8px_#E3DED1] transition-shadow flex items-center gap-sm cursor-pointer"
-                onClick={() => setShowLegalModal(true)}
-              >
-                <span className="material-symbols-outlined text-secondary">gavel</span>
-                <span className="font-body-md text-on-surface">{right}</span>
-              </button>
-            ))}
-          </div>
-        </section>
       </div>
 
       <aside className="w-full md:w-80 flex-shrink-0">
-        <div className="bg-surface rounded-xl p-lg shadow-[16px_16px_32px_#E3DED1,-16px_-16px_32px_#FFFFFF] sticky top-lg">
-          <h3 className="font-h3 text-h3 text-primary mb-lg">Enforcement Tracker</h3>
-          <div className="relative">
-            <div className="absolute left-3 top-2 bottom-2 w-0.5 bg-surface-variant"></div>
-            {timeline.length > 0 ? (
-              timeline.map((event, idx) => (
-                <div key={event.event_id} className="relative flex items-start gap-md mb-lg cursor-pointer group" onClick={() => toggleStep(event.event_id)}>
-                  <div className="w-6 h-6 rounded-full bg-surface-container-lowest shadow-[inset_2px_2px_4px_#E3DED1] flex items-center justify-center z-10 mt-1 shrink-0">
-                    <span className="material-symbols-outlined text-tertiary-container text-[16px]" style={{ fontVariationSettings: "'FILL' 1" }}>check_circle</span>
+        {enforcement ? (
+          <div className="bg-surface rounded-xl p-lg shadow-[16px_16px_32px_#E3DED1,-16px_-16px_32px_#FFFFFF] sticky top-lg">
+            <h3 className="font-h3 text-h3 text-primary mb-xs">Enforcement Tracker</h3>
+            <p className="font-label-caps text-on-surface-variant mb-lg">{enforcement.pathway_name}</p>
+            <div className="relative">
+              <div className="absolute left-3 top-2 bottom-2 w-0.5 bg-surface-variant"></div>
+              {enforcement.steps.map((step) => (
+                <div key={step.step_id} className="relative flex items-start gap-md mb-lg">
+                  <div className={`w-6 h-6 rounded-full shadow-[inset_2px_2px_4px_rgba(0,0,0,0.1)] flex items-center justify-center z-10 mt-1 shrink-0 ${
+                    step.status === 'done' ? 'bg-tertiary-container text-tertiary' : 
+                    step.status === 'pending' && !step.deadline_date ? 'bg-surface-variant text-on-surface-variant' :
+                    step.is_overdue ? 'bg-error-container text-error' : 'bg-primary-container text-primary'
+                  }`}>
+                    {step.status === 'done' ? (
+                       <span className="material-symbols-outlined text-[16px]" style={{ fontVariationSettings: "'FILL' 1" }}>check_circle</span>
+                    ) : (
+                       <span className="font-label-caps text-xs">{step.step_order}</span>
+                    )}
                   </div>
                   <div className="flex-1">
-                    <p className="font-body-lg text-on-surface group-hover:text-primary transition-colors capitalize">{event.event_type.replace(/_/g, ' ')}</p>
-                    <p className="font-label-caps text-on-surface-variant mt-xs">{new Date(event.created_at).toLocaleDateString()}</p>
-                    {expandedSteps[event.event_id] && (
+                    <div className="cursor-pointer group" onClick={() => toggleStep(step.step_id)}>
+                      <p className={`font-body-lg transition-colors capitalize ${step.status === 'done' ? 'text-on-surface-variant line-through' : 'text-on-surface group-hover:text-primary'}`}>
+                        {step.action_description}
+                      </p>
+                      
+                      {step.deadline_date && step.status !== 'done' && (
+                        <p className={`font-label-caps mt-xs ${step.is_overdue ? 'text-error font-bold' : 'text-on-surface-variant'}`}>
+                           {step.is_overdue ? `Overdue by ${Math.abs(step.days_remaining)} days` : `Due: ${step.deadline_date}`}
+                        </p>
+                      )}
+                    </div>
+                    
+                    {expandedSteps[step.step_id] && (
                       <div className="mt-sm p-sm bg-surface-container-lowest rounded-lg text-sm text-on-surface shadow-[inset_2px_2px_4px_#E3DED1]">
-                        {event.event_data ? JSON.parse(event.event_data).name || 'Step completed' : 'No additional details.'}
+                        <p className="font-bold mb-xs">{step.authority.authority_name}</p>
+                        <p className="mb-xs text-on-surface-variant">{step.authority.jurisdiction_desc}</p>
+                        {step.authority.contact_info?.address && (
+                          <p className="mb-sm text-xs"><span className="font-bold">Address:</span> {step.authority.contact_info.address}</p>
+                        )}
+                        {step.legal_basis && (
+                          <p className="text-xs bg-surface-variant/30 p-xs rounded"><span className="material-symbols-outlined text-[12px] inline-block align-middle mr-xs">gavel</span>{step.legal_basis.law} {step.legal_basis.section && `(${step.legal_basis.section})`}</p>
+                        )}
+                        
+                        {step.status !== 'done' && step.deadline_date && (
+                          <button 
+                            className="mt-sm w-full py-xs bg-tertiary text-on-tertiary rounded shadow hover:opacity-90 font-bold"
+                            onClick={() => markStepDone(step.step_id)}
+                          >
+                            Mark as Done
+                          </button>
+                        )}
                       </div>
                     )}
                   </div>
                 </div>
-              ))
-            ) : (
-              <p className="text-on-surface-variant text-sm">No activity recorded yet.</p>
-            )}
+              ))}
+            </div>
           </div>
+        ) : (
+          <div className="bg-surface rounded-xl p-lg shadow-[16px_16px_32px_#E3DED1,-16px_-16px_32px_#FFFFFF] sticky top-lg">
+            <h3 className="font-h3 text-h3 text-primary mb-lg">Enforcement Tracker</h3>
+            <div className="text-center py-xl opacity-50">
+               <span className="material-symbols-outlined text-4xl mb-sm block">route</span>
+               <p className="font-body-md text-on-surface-variant">Pathway not yet loaded. Chat with the assistant to identify the grievance type.</p>
+            </div>
+          </div>
+        )}
+        
+        <div className="bg-surface rounded-xl p-lg shadow-[16px_16px_32px_#E3DED1,-16px_-16px_32px_#FFFFFF] mt-lg">
+           <h3 className="font-h3 text-h3 text-primary mb-md">Timeline</h3>
+           <div className="relative">
+             <div className="absolute left-3 top-2 bottom-2 w-0.5 bg-surface-variant"></div>
+             {timeline.length > 0 ? (
+               timeline.map((event) => (
+                  <div key={event.event_id} className="relative flex items-start gap-md mb-md">
+                     <div className="w-6 h-6 rounded-full bg-surface-container-lowest shadow-[inset_2px_2px_4px_#E3DED1] flex items-center justify-center z-10 mt-1 shrink-0">
+                        <div className="w-2 h-2 rounded-full bg-primary"></div>
+                     </div>
+                     <div>
+                       <p className="font-body-md text-on-surface capitalize">{event.event_type.replace(/_/g, ' ')}</p>
+                       <p className="font-label-caps text-on-surface-variant mt-xs">{new Date(event.created_at).toLocaleString()}</p>
+                     </div>
+                  </div>
+               ))
+             ) : (
+               <p className="text-on-surface-variant text-sm">No activity recorded yet.</p>
+             )}
+           </div>
         </div>
       </aside>
 

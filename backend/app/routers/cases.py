@@ -70,6 +70,27 @@ async def get_case(case_id: str, user: UserAuth = Depends(require_auth), db: Asy
     queries_result = await db.execute(select(QueryLog).filter(QueryLog.case_id == case_id).order_by(QueryLog.created_at))
     queries = queries_result.scalars().all()
     
+    from app.services.enforcement_service import EnforcementService
+    enforcement_data = await EnforcementService.get_case_enforcement(db, case_id)
+    
+    from app.models.db.case_suggested_actions import CaseSuggestedActions
+    suggestion_result = await db.execute(
+        select(CaseSuggestedActions)
+        .filter(CaseSuggestedActions.case_id == case_id)
+        .order_by(desc(CaseSuggestedActions.generated_at))
+    )
+    latest_suggestion = suggestion_result.scalars().first()
+    
+    suggestion_data = None
+    if latest_suggestion:
+        from app.models.schemas.suggestion import SuggestionResponse
+        suggestion_data = SuggestionResponse(
+            suggestion_id=latest_suggestion.suggestion_id,
+            case_id=latest_suggestion.case_id,
+            suggested_actions=latest_suggestion.suggested_actions,
+            generated_at=latest_suggestion.generated_at
+        )
+    
     response = CaseDetailResponse(
         case_id=case.case_id,
         name=case.name,
@@ -86,7 +107,9 @@ async def get_case(case_id: str, user: UserAuth = Depends(require_auth), db: Asy
                 llm_response=q.llm_response,
                 created_at=q.created_at
             ) for q in queries
-        ]
+        ],
+        enforcement=enforcement_data,
+        suggested_actions=suggestion_data
     )
     return response
 
