@@ -26,3 +26,4 @@ firecrawl-py
 
 # WeasyPrint (Phase 4 PDF export)
 weasyprint
+minio

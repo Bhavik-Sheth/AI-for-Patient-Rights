@@ -563,9 +563,9 @@ export default function CaseDashboard() {
 
       </div>
 
-      <aside className="w-full md:w-80 flex-shrink-0">
+      <aside className="w-full md:w-80 flex-shrink-0 sticky top-lg self-start h-fit">
         {enforcement ? (
-          <div className="bg-surface rounded-xl p-lg shadow-[16px_16px_32px_#E3DED1,-16px_-16px_32px_#FFFFFF] sticky top-lg">
+          <div className="bg-surface rounded-xl p-lg shadow-[16px_16px_32px_#E3DED1,-16px_-16px_32px_#FFFFFF]">
             <h3 className="font-h3 text-h3 text-primary mb-xs">Enforcement Tracker</h3>
             <p className="font-label-caps text-on-surface-variant mb-lg">{enforcement.pathway_name}</p>
             <div className="relative">
@@ -623,7 +623,7 @@ export default function CaseDashboard() {
             </div>
           </div>
         ) : (
-          <div className="bg-surface rounded-xl p-lg shadow-[16px_16px_32px_#E3DED1,-16px_-16px_32px_#FFFFFF] sticky top-lg">
+          <div className="bg-surface rounded-xl p-lg shadow-[16px_16px_32px_#E3DED1,-16px_-16px_32px_#FFFFFF]">
             <h3 className="font-h3 text-h3 text-primary mb-lg">Enforcement Tracker</h3>
             <div className="text-center py-xl opacity-50">
                <span className="material-symbols-outlined text-4xl mb-sm block">route</span>
