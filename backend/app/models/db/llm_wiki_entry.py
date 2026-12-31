@@ -16,6 +16,6 @@ class LlmWikiEntry(Base):
     confidence_score = Column(Float, nullable=True)
     reviewed = Column(Boolean, default=False)
     review_notes = Column(Text, nullable=True)
-    embedding = Column(Vector(1024), nullable=True)
+    embedding = Column(Vector(768), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     version = Column(String, nullable=True, default="1")

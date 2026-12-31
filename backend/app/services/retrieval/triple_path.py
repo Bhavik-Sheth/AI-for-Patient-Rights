@@ -1,22 +1,16 @@
 """
 Triple-path retriever implementing:
   Path 1 — PG tsvector BM25 sparse search
-  Path 2 — Qdrant dense vector search
-  Path 3 — Qdrant metadata-filtered dense search
+  Path 2 — pgvector dense search
+  Path 3 — pgvector metadata-filtered dense search
 Results are merged and deduplicated by chunk_id.
+Errors are raised: the caller runs each path in a savepoint and skips a failed one.
 """
-import asyncio
-import logging
 import uuid
 from dataclasses import dataclass, field
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, text
-from qdrant_client import AsyncQdrantClient
-from qdrant_client.models import Filter, FieldCondition, MatchValue, MatchAny
-from app.config import settings
 from app.models.db.chunk import Chunk
-
-logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -41,126 +35,103 @@ class SparseRetriever:
         state_code: str | None,
         top_k: int = 10,
     ) -> list[ScoredChunk]:
-        try:
-            # Build WHERE clause
-            state_filter = ""
-            params: dict = {"query": query, "top_k": top_k}
-            if state_code:
-                state_filter = "AND (state_code = :state OR state_code = 'ALL')"
-                params["state"] = state_code
+        # Build WHERE clause
+        state_filter = ""
+        params: dict = {"query": query, "top_k": top_k}
+        if state_code:
+            state_filter = "AND (state_code = :state OR state_code = 'ALL')"
+            params["state"] = state_code
 
-            candidate_filter = ""
-            if candidate_ids:
-                candidate_uuids = [uuid.UUID(cid) for cid in candidate_ids]
-                params["candidates"] = candidate_uuids
-                candidate_filter = "AND chunk_id = ANY(:candidates)"
+        candidate_filter = ""
+        if candidate_ids:
+            candidate_uuids = [uuid.UUID(cid) for cid in candidate_ids]
+            params["candidates"] = candidate_uuids
+            candidate_filter = "AND chunk_id = ANY(:candidates)"
 
-            sql = text(f"""
-                SELECT chunk_id, chunk_text, 
-                       ts_rank_cd(chunk_text_ts, plainto_tsquery('english', :query)) AS score,
-                       source_law, section_ref, state_code, topic_tags, authority, document_type
-                FROM chunks
-                WHERE chunk_text_ts @@ plainto_tsquery('english', :query)
-                  AND chunk_level = 3
-                  {state_filter}
-                  {candidate_filter}
-                ORDER BY score DESC
-                LIMIT :top_k
-            """)
-            result = await db.execute(sql, params)
-            rows = result.fetchall()
-            return [
-                ScoredChunk(
-                    chunk_id=str(row[0]),
-                    chunk_text=row[1],
-                    score=float(row[2]),
-                    source_law=row[3],
-                    section_ref=row[4],
-                    state_code=row[5],
-                    topic_tags=row[6] or [],
-                    authority=row[7],
-                    document_type=row[8],
-                )
-                for row in rows
-            ]
-        except Exception as e:
-            logger.warning(f"Sparse retrieval failed: {e}")
-            return []
+        sql = text(f"""
+            SELECT chunk_id, chunk_text, 
+                   ts_rank_cd(chunk_text_ts, plainto_tsquery('english', :query)) AS score,
+                   source_law, section_ref, state_code, topic_tags, authority, document_type
+            FROM chunks
+            WHERE chunk_text_ts @@ plainto_tsquery('english', :query)
+              AND chunk_level = 3
+              {state_filter}
+              {candidate_filter}
+            ORDER BY score DESC
+            LIMIT :top_k
+        """)
+        result = await db.execute(sql, params)
+        rows = result.fetchall()
+        return [
+            ScoredChunk(
+                chunk_id=str(row[0]),
+                chunk_text=row[1],
+                score=float(row[2]),
+                source_law=row[3],
+                section_ref=row[4],
+                state_code=row[5],
+                topic_tags=row[6] or [],
+                authority=row[7],
+                document_type=row[8],
+            )
+            for row in rows
+        ]
 
 
 class DenseRetriever:
-    def __init__(self):
-        self._qdrant: AsyncQdrantClient | None = None
-
-    @property
-    def qdrant(self) -> AsyncQdrantClient:
-        if self._qdrant is None:
-            self._qdrant = AsyncQdrantClient(host=settings.QDRANT_HOST, port=settings.QDRANT_PORT)
-        return self._qdrant
-
-    async def _qdrant_search(
+    async def _search(
         self,
         query_embedding: list[float],
-        filter_: Filter | None,
+        db: AsyncSession,
+        candidate_ids: set[str],
+        state_code: str | None,
         top_k: int,
+        *filters,
     ) -> list[ScoredChunk]:
-        try:
-            results = await self.qdrant.search(
-                collection_name=settings.QDRANT_COLLECTION,
-                query_vector=query_embedding,
-                query_filter=filter_,
-                limit=top_k,
-                with_payload=True,
+        distance = Chunk.embedding.cosine_distance(query_embedding)
+        stmt = select(Chunk, (1 - distance).label("score")).where(Chunk.chunk_level == 3, *filters)
+        if state_code:
+            stmt = stmt.where(Chunk.state_code.in_([state_code, "ALL"]))
+        if candidate_ids:
+            stmt = stmt.where(Chunk.chunk_id.in_([uuid.UUID(cid) for cid in candidate_ids]))
+
+        result = await db.execute(stmt.order_by(distance).limit(top_k))
+        return [
+            ScoredChunk(
+                chunk_id=str(chunk.chunk_id),
+                chunk_text=chunk.chunk_text,
+                score=float(score),
+                source_law=chunk.source_law,
+                section_ref=chunk.section_ref,
+                state_code=chunk.state_code,
+                topic_tags=chunk.topic_tags or [],
+                authority=chunk.authority,
+                document_type=chunk.document_type,
             )
-            return [
-                ScoredChunk(
-                    chunk_id=r.payload.get("chunk_id", ""),
-                    chunk_text="",  # fetched from PG if needed
-                    score=r.score,
-                    source_law=r.payload.get("source_law"),
-                    section_ref=r.payload.get("section_ref"),
-                    state_code=r.payload.get("state_code"),
-                    topic_tags=r.payload.get("topic_tags") or [],
-                    authority=r.payload.get("authority"),
-                    document_type=r.payload.get("document_type"),
-                )
-                for r in results
-                if r.payload.get("chunk_id")
-            ]
-        except Exception as e:
-            logger.warning(f"Dense Qdrant search failed: {e}")
-            return []
+            for chunk, score in result
+        ]
 
     async def retrieve_dense(
         self,
         query_embedding: list[float],
+        db: AsyncSession,
         candidate_ids: set[str],
         state_code: str | None,
         top_k: int,
     ) -> list[ScoredChunk]:
-        must = [FieldCondition(key="chunk_level", match=MatchValue(value=3))]
-        if state_code:
-            must.append(FieldCondition(key="state_code", match=MatchAny(any=[state_code, "ALL"])))
-        if candidate_ids:
-            must.append(FieldCondition(key="chunk_id", match=MatchAny(any=list(candidate_ids))))
-        return await self._qdrant_search(query_embedding, Filter(must=must), top_k)
+        return await self._search(query_embedding, db, candidate_ids, state_code, top_k)
 
     async def retrieve_metadata_filtered(
         self,
         query_embedding: list[float],
+        db: AsyncSession,
         candidate_ids: set[str],
         state_code: str | None,
         topic_tags: list[str],
         top_k: int,
     ) -> list[ScoredChunk]:
-        must = [FieldCondition(key="chunk_level", match=MatchValue(value=3))]
-        if topic_tags:
-            must.append(FieldCondition(key="topic_tags", match=MatchAny(any=topic_tags)))
-        if state_code:
-            must.append(FieldCondition(key="state_code", match=MatchAny(any=[state_code, "ALL"])))
-        if candidate_ids:
-            must.append(FieldCondition(key="chunk_id", match=MatchAny(any=list(candidate_ids))))
-        return await self._qdrant_search(query_embedding, Filter(must=must), top_k)
+        filters = [Chunk.topic_tags.overlap(topic_tags)] if topic_tags else []
+        return await self._search(query_embedding, db, candidate_ids, state_code, top_k, *filters)
 
 
 def merge_paths(*path_results: list[ScoredChunk]) -> list[ScoredChunk]:

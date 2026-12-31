@@ -40,11 +40,13 @@ class IngestionOrchestrator:
         # Compute file hash for idempotency
         file_hash = self._sha256(file_path)
 
-        # Check if already ingested (hash match)
+        # Check if already ingested (hash match). A failed job may be retried
         existing = await db.execute(
-            select(IngestionLog).where(IngestionLog.file_hash == file_hash)
+            select(IngestionLog.job_id).where(
+                IngestionLog.file_hash == file_hash, IngestionLog.status == "complete"
+            )
         )
-        if existing.scalar_one_or_none():
+        if existing.first():
             logger.info(f"File {filename} already ingested (hash match), skipping")
             return job_id
 
@@ -83,7 +85,7 @@ class IngestionOrchestrator:
                 + [c["summary"] for c in hierarchical.l2_chunks]
                 + [c["text"] for c in l3_with_meta]
             )
-            embeddings = await embedder.embed_batch(all_texts)
+            embeddings = await embedder.embed_documents(all_texts)
 
             # Step 7: Build chunk records
             chunks_to_index = []
@@ -97,7 +99,6 @@ class IngestionOrchestrator:
                 "metadata": metadata_extractor.merge_metadata(
                     [c["metadata"] for c in l3_with_meta] or [{}]
                 ) if l3_with_meta else {},
-                "qdrant_point_id": l1_chunk_id,
             })
 
             l2_chunk_ids = []
@@ -115,7 +116,6 @@ class IngestionOrchestrator:
                     "parent_chunk_id": l1_chunk_id,
                     "embedding": emb,
                     "metadata": metadata_extractor.merge_metadata(child_metas) if child_metas else {},
-                    "qdrant_point_id": cid,
                 })
 
             l3_start = 1 + len(hierarchical.l2_chunks)
@@ -130,11 +130,9 @@ class IngestionOrchestrator:
                     "parent_chunk_id": parent,
                     "embedding": emb,
                     "metadata": l3["metadata"],
-                    "qdrant_point_id": cid,
                 })
 
-            # Step 8: Index (dual write PG + Qdrant)
-            await indexer.ensure_collection()
+            # Step 8: Index
             await indexer.index_chunks(db, chunks_to_index, source_doc_id=job_id)
 
             # Step 9: Build legal graph from L2 chunks
@@ -155,6 +153,7 @@ class IngestionOrchestrator:
 
         except Exception as e:
             logger.error(f"[{job_id}] Ingestion failed: {e}", exc_info=True)
+            await db.rollback()  # a failed statement leaves the session unusable
             await db.execute(
                 update(IngestionLog)
                 .where(IngestionLog.job_id == uuid.UUID(job_id))

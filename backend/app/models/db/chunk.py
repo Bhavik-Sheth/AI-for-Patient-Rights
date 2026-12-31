@@ -1,6 +1,7 @@
 from sqlalchemy import Column, String, Integer, DateTime, ForeignKey, Text, JSON, Computed, Index
 from sqlalchemy.dialects.postgresql import UUID, ARRAY, TSVECTOR
 from sqlalchemy.sql import func
+from pgvector.sqlalchemy import Vector
 from app.models.db.base import Base
 import uuid
 
@@ -30,7 +31,7 @@ class Chunk(Base):
     effective_date = Column(DateTime(timezone=True), nullable=True)
     embedding_model = Column(String, nullable=False)
     
-    qdrant_point_id = Column(UUID(as_uuid=True), nullable=False)
+    embedding = Column(Vector(768), nullable=False)
     
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())

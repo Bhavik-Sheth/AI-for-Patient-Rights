@@ -3,9 +3,8 @@ Full retrieval pipeline orchestrator (Phase 5).
 Replaces the Phase 1 stub. Called from query_pipeline.py.
 
 Flow:
-  router → coarse (L2 shortlist) → triple-path parallel → reranker → CRAG → wiki retrieval
+  router → coarse (L2 shortlist) → triple-path → CRAG → wiki retrieval
 """
-import asyncio
 import logging
 from collections.abc import Sequence
 from dataclasses import dataclass, field
@@ -16,7 +15,6 @@ from app.services.retrieval.coarse_retriever import coarse_retriever
 from app.services.retrieval.triple_path import (
     sparse_retriever, dense_retriever, merge_paths, ScoredChunk
 )
-from app.services.retrieval.reranker import reranker
 from app.services.retrieval.crag import crag
 from app.services.retrieval.wiki_retriever import wiki_retriever, WikiEntry
 from app.config import settings
@@ -58,41 +56,33 @@ class RetrievalService:
             logger.info(f"Query type: {router_output.query_type}, tags: {router_output.topic_tags}")
 
             # Step 2: Embed query
-            query_embedding = await embedder.embed_single(query)
+            query_embedding = await embedder.embed_query(query, names=names)
 
             # Step 3: Coarse retrieval (L2 shortlist)
-            candidate_ids = await coarse_retriever.shortlist(query_embedding, db, state_code)
+            candidate_ids = await self._in_savepoint(
+                db, coarse_retriever.shortlist(query_embedding, db, state_code)
+            ) or set()
 
-            # Step 4: Triple-path retrieval (run in parallel)
-            path1, path2, path3 = await asyncio.gather(
-                sparse_retriever.retrieve(
-                    query, db, candidate_ids, state_code, top_k=10
-                ),
-                dense_retriever.retrieve_dense(
-                    query_embedding, candidate_ids, state_code, top_k=settings.RETRIEVAL_TOP_K
-                ),
-                dense_retriever.retrieve_metadata_filtered(
-                    query_embedding, candidate_ids, state_code,
-                    topic_tags=router_output.topic_tags,
-                    top_k=settings.RETRIEVAL_TOP_K // 2,
-                ),
-                return_exceptions=True,
-            )
+            # Step 4: Triple-path retrieval, one after another: a session runs one query at a time
+            path1 = await self._in_savepoint(db, sparse_retriever.retrieve(
+                query, db, candidate_ids, state_code, top_k=10
+            ))
+            path2 = await self._in_savepoint(db, dense_retriever.retrieve_dense(
+                query_embedding, db, candidate_ids, state_code, top_k=settings.RETRIEVAL_TOP_K
+            ))
+            path3 = await self._in_savepoint(db, dense_retriever.retrieve_metadata_filtered(
+                query_embedding, db, candidate_ids, state_code,
+                topic_tags=router_output.topic_tags,
+                top_k=settings.RETRIEVAL_TOP_K // 2,
+            ))
 
-            # Handle any individual path failures gracefully
-            def safe(result) -> list[ScoredChunk]:
-                return result if isinstance(result, list) else []
+            merged = merge_paths(path1 or [], path2 or [], path3 or [])
 
-            merged = merge_paths(safe(path1), safe(path2), safe(path3))
-
-            # Fetch chunk_text from PG for chunks that only have Qdrant payloads
-            merged = await self._hydrate_chunk_text(merged, db)
-
-            # Step 5: Reranker
-            reranked = await reranker.rerank(query, merged)
+            # Step 5: Keep the best
+            top = merged[:settings.CONTEXT_TOP_N]
 
             # Step 6: CRAG scoring
-            crag_result = await crag.score(query, reranked, names=names)
+            crag_result = await crag.score(query, top, names=names)
 
             # Step 7: Wiki retrieval
             wiki_entries = await wiki_retriever.retrieve(
@@ -110,36 +100,16 @@ class RetrievalService:
             logger.error(f"Full retrieval pipeline failed: {e}", exc_info=True)
             return RetrievalResult()
 
-    async def _hydrate_chunk_text(
-        self, chunks: list[ScoredChunk], db: AsyncSession
-    ) -> list[ScoredChunk]:
-        """Fill in chunk_text for chunks that came from Qdrant (no text in payload)."""
-        missing_text = [c for c in chunks if not c.chunk_text]
-        if not missing_text:
-            return chunks
-        try:
-            import uuid as uuid_module
-            from sqlalchemy import select
-            from app.models.db.chunk import Chunk
-            ids = [uuid_module.UUID(c.chunk_id) for c in missing_text if self._is_valid_uuid(c.chunk_id)]
-            result = await db.execute(
-                select(Chunk.chunk_id, Chunk.chunk_text).where(Chunk.chunk_id.in_(ids))
-            )
-            text_map = {str(row[0]): row[1] for row in result.fetchall()}
-            for c in missing_text:
-                c.chunk_text = text_map.get(c.chunk_id, "")
-        except Exception as e:
-            logger.warning(f"Chunk text hydration failed: {e}")
-        return chunks
-
     @staticmethod
-    def _is_valid_uuid(value: str) -> bool:
+    async def _in_savepoint(db: AsyncSession, step):
+        """Run a search step. One that fails is undone, so the steps after it still work."""
         try:
-            import uuid as uuid_module
-            uuid_module.UUID(value)
-            return True
-        except (ValueError, AttributeError):
-            return False
+            async with db.begin_nested():
+                return await step
+        except Exception as e:
+            # Type only: a database error message includes the query's text
+            logger.warning(f"Search step failed: {type(e).__name__}")
+            return None
 
 
 retrieval_service = RetrievalService()
