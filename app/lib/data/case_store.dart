@@ -9,7 +9,7 @@ import 'models.dart';
 
 /// Why the store did not open as it should. The screens have to say so.
 enum StoreProblem {
-  /// What was saved could not be read and was removed. The store is empty.
+  /// Something saved could not be read and was removed.
   unreadable,
 
   /// This device cannot keep anything. What is saved lasts until the app closes.
@@ -17,6 +17,9 @@ enum StoreProblem {
 }
 
 class PhotoTooLarge implements Exception {}
+
+/// The saved files cannot be reached, so they were not removed.
+class StoreUnavailable implements Exception {}
 
 class CaseSummary {
   const CaseSummary(this.caseId, this.title, this.createdAt);
@@ -47,6 +50,7 @@ class CaseStore {
     String? path,
     FlutterSecureStorage keys = const FlutterSecureStorage(),
   }) async {
+    Box<dynamic>? cases;
     try {
       if (path == null) await Hive.initFlutter();
 
@@ -61,16 +65,28 @@ class CaseStore {
       }
 
       final cipher = HiveAesCipher(key);
-      try {
-        return await _openOnDisk(path, cipher, problem);
-      } catch (_) {
-        // The wrong key or a damaged box. Neither can be read again.
-        await Hive.deleteBoxFromDisk('cases', path: path);
-        await Hive.deleteBoxFromDisk('photos', path: path);
-        return await _openOnDisk(path, cipher, StoreProblem.unreadable);
-      }
+      void lost() => problem = StoreProblem.unreadable;
+      // One box at a time: bad photos must not take the cases with them.
+      cases = await _openOrReplace<Box<dynamic>>(
+        'cases',
+        path,
+        () => Hive.openBox('cases', path: path, encryptionCipher: cipher),
+        lost,
+      );
+      final photos = await _openOrReplace(
+        'photos',
+        path,
+        () => Hive.openLazyBox<Uint8List>(
+          'photos',
+          path: path,
+          encryptionCipher: cipher,
+        ),
+        lost,
+      );
+      return CaseStore._(cases, photos, problem);
     } catch (_) {
       // No key storage or no disk. Leave what is there alone.
+      await cases?.close();
       return CaseStore._(
         await Hive.openBox('cases_in_memory', bytes: Uint8List(0)),
         await Hive.openBox<Uint8List>('photos_in_memory', bytes: Uint8List(0)),
@@ -79,19 +95,26 @@ class CaseStore {
     }
   }
 
-  static Future<CaseStore> _openOnDisk(
+  /// Opens a box, and starts it afresh only if what is in it cannot be decoded:
+  /// the wrong key or damaged data. Any other failure may pass, so it is
+  /// rethrown with the files untouched.
+  static Future<T> _openOrReplace<T>(
+    String name,
     String? path,
-    HiveCipher cipher,
-    StoreProblem? problem,
-  ) async => CaseStore._(
-    await Hive.openBox('cases', path: path, encryptionCipher: cipher),
-    await Hive.openLazyBox<Uint8List>(
-      'photos',
-      path: path,
-      encryptionCipher: cipher,
-    ),
-    problem,
-  );
+    Future<T> Function() open,
+    void Function() lost,
+  ) async {
+    try {
+      return await open();
+    } catch (e) {
+      if (e is! HiveError && e is! ArgumentError && e is! FormatException) {
+        rethrow;
+      }
+      await Hive.deleteBoxFromDisk(name, path: path);
+      lost();
+      return open();
+    }
+  }
 
   static List<int>? _decodeKey(String? saved) {
     if (saved == null) return null;
@@ -155,10 +178,12 @@ class CaseStore {
       ? _box.delete('$_settingPrefix$key')
       : _box.put('$_settingPrefix$key', value);
 
-  /// Removes every case, photo and setting.
+  /// Removes every case, photo and setting. Throws [StoreUnavailable] if only
+  /// what is in memory could be removed.
   Future<void> clear() async {
     await _box.clear();
     await _photos.clear();
+    if (problem == StoreProblem.unavailable) throw StoreUnavailable();
   }
 
   Future<void> close() async {

@@ -156,6 +156,50 @@ void main() {
     expect(json((await open()).current()), json(caseFile()));
   });
 
+  test('damaged photos alone leave the case', () async {
+    var s = await open();
+    await s.save(caseFile());
+    final id = await s.savePhoto(Uint8List.fromList([1, 2, 3]));
+    await s.close();
+    File('${dir.path}/photos.hive')
+        .writeAsBytesSync([16, 0, 0, 0, ...List.filled(60, 7)]);
+
+    s = await open();
+    expect(s.problem, StoreProblem.unreadable);
+    expect(json(s.current()), json(caseFile()));
+    expect(await s.photo(id), isNull);
+    final again = await s.savePhoto(Uint8List.fromList([4]));
+    expect(await (await open()).photo(again), [4]);
+  });
+
+  for (final box in ['cases', 'photos']) {
+    test('an I/O failure opening $box leaves the files in place', () async {
+      var s = await open();
+      await s.save(caseFile());
+      final id = await s.savePhoto(Uint8List.fromList([1, 2, 3]));
+      await s.close();
+      List<int> bytes(String name) =>
+          File('${dir.path}/$name.hive').readAsBytesSync();
+      final before = [bytes('cases'), bytes('photos')];
+
+      // A directory where the lock file goes makes the open fail.
+      final lock = File('${dir.path}/$box.lock');
+      if (lock.existsSync()) lock.deleteSync();
+      final blocker = Directory(lock.path)..createSync();
+
+      s = await open();
+      expect(s.problem, StoreProblem.unavailable);
+      expect([bytes('cases'), bytes('photos')], before);
+
+      await s.close();
+      blocker.deleteSync();
+      s = await open();
+      expect(s.problem, isNull);
+      expect(json(s.current()), json(caseFile()));
+      expect(await s.photo(id), [1, 2, 3]);
+    });
+  }
+
   test('without key storage it works in memory and leaves the files', () async {
     await (await open()).save(caseFile());
 
@@ -168,6 +212,10 @@ void main() {
     expect(await s.photo(id), [1, 2, 3]);
     await s.setSetting('consent', true);
     expect(s.getSetting('consent'), true);
+
+    // The saved files could not be removed, so clear must not look done.
+    await expectLater(s.clear(), throwsA(isA<StoreUnavailable>()));
+    expect(s.current(), isNull);
 
     s = await open();
     expect(s.problem, isNull);
