@@ -1,8 +1,9 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.access import case_owner
 from app.database import get_db
-from app.dependencies import require_auth, UserAuth
+from app.models.db.case import Case
 from app.models.schemas.suggestion import (
     SuggestActionsRequest, SuggestionResponse, AcknowledgeRequest, AcknowledgeResponse
 )
@@ -14,7 +15,7 @@ router = APIRouter()
 async def generate_suggested_actions(
     case_id: str,
     request: SuggestActionsRequest,
-    user: UserAuth = Depends(require_auth),
+    case: Case = Depends(case_owner),
     db: AsyncSession = Depends(get_db)
 ):
     suggestion_db = await SuggestionService.generate_suggestions(db, case_id)
@@ -30,7 +31,7 @@ async def generate_suggested_actions(
 async def acknowledge_suggestions(
     case_id: str,
     request: AcknowledgeRequest,
-    user: UserAuth = Depends(require_auth),
+    case: Case = Depends(case_owner),
     db: AsyncSession = Depends(get_db)
 ):
     result = await SuggestionService.acknowledge_suggestions(

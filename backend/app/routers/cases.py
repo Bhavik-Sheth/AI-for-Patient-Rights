@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 from sqlalchemy import desc, func
@@ -9,6 +9,7 @@ from app.models.schemas.case import (
 )
 from app.database import get_db
 from app.dependencies import require_auth, UserAuth
+from app.access import case_owner
 from typing import Optional
 import json
 
@@ -59,14 +60,8 @@ async def list_cases(
     return CaseListResponse(cases=cases, total=total)
 
 @router.get("/{case_id}", response_model=CaseDetailResponse)
-async def get_case(case_id: str, user: UserAuth = Depends(require_auth), db: AsyncSession = Depends(get_db)):
+async def get_case(case_id: str, case: Case = Depends(case_owner), db: AsyncSession = Depends(get_db)):
     # In a real app we'd want to eager load relations, but doing explicit queries here for simplicity
-    result = await db.execute(select(Case).filter(Case.case_id == case_id, Case.user_id == user.user_id))
-    case = result.scalars().first()
-    
-    if not case:
-        raise HTTPException(status_code=404, detail="Case not found")
-        
     queries_result = await db.execute(select(QueryLog).filter(QueryLog.case_id == case_id).order_by(QueryLog.created_at))
     queries = queries_result.scalars().all()
     
@@ -159,13 +154,7 @@ async def get_case(case_id: str, user: UserAuth = Depends(require_auth), db: Asy
     return response
 
 @router.patch("/{case_id}", response_model=CaseSummaryResponse)
-async def update_case(case_id: str, request: CaseUpdateRequest, user: UserAuth = Depends(require_auth), db: AsyncSession = Depends(get_db)):
-    result = await db.execute(select(Case).filter(Case.case_id == case_id, Case.user_id == user.user_id))
-    case = result.scalars().first()
-
-    if not case:
-        raise HTTPException(status_code=404, detail="Case not found")
-
+async def update_case(case_id: str, request: CaseUpdateRequest, case: Case = Depends(case_owner), db: AsyncSession = Depends(get_db)):
     if request.name is not None:
         case.name = request.name
     if request.status is not None:
@@ -176,12 +165,7 @@ async def update_case(case_id: str, request: CaseUpdateRequest, user: UserAuth =
     return case
 
 @router.get("/{case_id}/timeline", response_model=list[TimelineEventResponse])
-async def get_timeline(case_id: str, user: UserAuth = Depends(require_auth), db: AsyncSession = Depends(get_db)):
-    # Verify access
-    result = await db.execute(select(Case).filter(Case.case_id == case_id, Case.user_id == user.user_id))
-    if not result.scalars().first():
-        raise HTTPException(status_code=404, detail="Case not found")
-        
+async def get_timeline(case_id: str, case: Case = Depends(case_owner), db: AsyncSession = Depends(get_db)):
     events_result = await db.execute(
         select(CaseTimelineEvent)
         .filter(CaseTimelineEvent.case_id == case_id)

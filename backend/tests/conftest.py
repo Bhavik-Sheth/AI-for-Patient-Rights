@@ -115,3 +115,11 @@ def auth(make_token):
         return {"Authorization": f"Bearer {make_token(sub)}"}
 
     return headers
+
+
+@pytest.fixture
+async def case_of_a(client, auth) -> str:
+    """The ID of a case user-a created through the API."""
+    r = await client.post("/api/v1/cases", json={"name": "A's case", "state_code": "MH"}, headers=auth("user-a"))
+    assert r.status_code == 200
+    return r.json()["case_id"]

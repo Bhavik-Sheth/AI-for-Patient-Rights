@@ -7,7 +7,7 @@ from sqlalchemy import select
 
 from app.config import settings
 from app.models.db import (
-    Case, ComplaintTemplate, LegalEntity, LegalRelationship, PromptVersion, QueryLog, UserProfile,
+    Case, ComplaintTemplate, LegalEntity, LegalRelationship, LlmWikiEntry, PromptVersion, QueryLog, UserProfile,
 )
 from app.models.schemas.query import QueryRequest
 from app.services import llm_service as llm_module
@@ -23,7 +23,6 @@ from app.services.retrieval.wiki_retriever import WikiEntry, wiki_retriever
 from app.services.ingestion.embedder import embedder
 from app.services.suggestion_service import SuggestionService
 from app.services.template_service import TemplateService
-from app.services.wiki_service import wiki_service
 from seeds import seed_prompts
 
 
@@ -383,21 +382,23 @@ async def test_query_redacts_name_in_wiki_context(db, monkeypatch, fake_create, 
     _assert_name_not_sent(name, fake_create.sent())
 
 
-async def test_wiki_synthesis_is_stored_unescaped(db, monkeypatch, fake_create):
-    written = []
+async def test_query_writes_no_wiki_entry(db, monkeypatch, fake_create):
+    async def fake_embed(text):
+        return [0.0] * 1024
 
-    async def capture(**kwargs):
-        written.append(kwargs["content"])
-
-    monkeypatch.setattr(wiki_service, "maybe_write", capture)
+    monkeypatch.setattr(embedder, "embed_single", fake_embed)
     await _case_for_asha(db)
-    chunk = ScoredChunk(chunk_id="c", chunk_text="law", score=1.0, source_law="a", document_type="statute")
-    law = "\u0905\u0927\u093f\u0928\u093f\u092f\u092e"
-    fake_create.chunks = [json.dumps({"legal_basis": [{"law": law}]}, ensure_ascii=False)]
+    # Two sources and high confidence: everything a wiki write used to need
+    chunks = [
+        ScoredChunk(chunk_id=i, chunk_text="law", score=1.0, source_law="a", document_type="statute")
+        for i in ("c1", "c2")
+    ]
+    fake_create.chunks = ['{"legal_basis": [{"law": "a"}]}']
 
-    await _run_query(db, monkeypatch, retrieved=RetrievalResult(chunks=[chunk], mean_confidence=0.9))
+    retrieved = RetrievalResult(chunks=chunks, mean_confidence=0.9)
+    await _run_query(db, monkeypatch, "Asha Rao, 9876543210", retrieved)
 
-    assert written and law in written[0]
+    assert (await db.execute(select(LlmWikiEntry.title))).scalars().all() == []
 
 
 async def test_unparseable_reply_is_not_logged(db, monkeypatch, fake_create, caplog):

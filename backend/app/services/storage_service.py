@@ -31,14 +31,14 @@ class StorageService:
             return self.client.presigned_get_object(bucket, key, expires=timedelta(seconds=expires))
         return await asyncio.to_thread(_generate)
 
-    async def object_exists(self, bucket: str, key: str) -> bool:
-        def _check():
+    async def object_size(self, bucket: str, key: str) -> int | None:
+        """Size of the stored object in bytes, or None if there is none."""
+        def _stat():
             try:
-                self.client.stat_object(bucket, key)
-                return True
+                return self.client.stat_object(bucket, key).size
             except S3Error:
-                return False
-        return await asyncio.to_thread(_check)
+                return None
+        return await asyncio.to_thread(_stat)
 
     async def get_object_bytes(self, bucket: str, key: str) -> bytes:
         def _get():

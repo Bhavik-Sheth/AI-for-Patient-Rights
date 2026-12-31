@@ -108,3 +108,11 @@ async def require_auth(
     await db.execute(insert(UserProfile).values(user_id=user.user_id).on_conflict_do_nothing())
     await db.commit()
     return user
+
+def is_admin(user: Optional[UserAuth]) -> bool:
+    return user is not None and user.user_id in [i.strip() for i in settings.ADMIN_USER_IDS.split(",")]
+
+async def require_admin(user: UserAuth = Depends(require_auth)) -> UserAuth:
+    if not is_admin(user):
+        raise HTTPException(status_code=403, detail="Admin access required")
+    return user

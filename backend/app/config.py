@@ -7,6 +7,7 @@ class Settings(BaseSettings):
     
     # Auth
     SUPABASE_URL: str = ""
+    ADMIN_USER_IDS: str = ""  # comma-separated Supabase user ids
     
     # DB
     POSTGRES_USER: str = "nyaya"

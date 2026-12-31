@@ -1,18 +1,19 @@
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 from sqlalchemy import func
+from app.access import case_owner
 from app.database import get_db
 from app.services.attachment_service import AttachmentService
 from app.models.db.case_attachment import CaseAttachment
 
-router = APIRouter(prefix="/cases", tags=["attachments"])
+router = APIRouter(tags=["attachments"], dependencies=[Depends(case_owner)])
 
 class UploadUrlRequest(BaseModel):
     original_filename: str
     file_type: str
-    file_size_bytes: int
+    file_size_bytes: int = Field(gt=0)
 
 class ConfirmUploadRequest(BaseModel):
     attachment_id: str
