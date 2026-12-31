@@ -150,6 +150,19 @@ async def test_failed_path_does_not_stop_the_others(db, fake_models, monkeypatch
     assert (await db.execute(text("SELECT 1"))).scalar_one() == 1
 
 
+async def test_failed_wiki_search_is_undone_and_logs_no_embedding(db, fake_models, caplog):
+    await index_section(db, "MH", (CHUNK_TEXT, vector(1.0), ["discharge_rights"]))
+    # Never committed, so it is rolled back when the session closes
+    await db.execute(text("ALTER TABLE llm_wiki_entries RENAME TO wiki_gone"))
+
+    result = await retrieval_service.retrieve_full(QUERY, "MH", db)
+
+    assert CHUNK_TEXT in found(result) and result.wiki_entries == []
+    assert "Search step failed: ProgrammingError" in caplog.text
+    assert "llm_wiki_entries" not in caplog.text and "[1.0," not in caplog.text
+    assert (await db.execute(text("SELECT 1"))).scalar_one() == 1
+
+
 # --- embeddings ---------------------------------------------------------------
 
 @pytest.fixture
@@ -220,6 +233,7 @@ async def test_wrong_vector_size_raises(monkeypatch):
 def test_client_makes_one_request_per_attempt():
     # The SDK's own retries would multiply the three attempts
     assert embedder.client.max_retries == 0
+    assert embedder.client.timeout == 30
     assert str(embedder.client.base_url) == "https://api.sarvam.ai/v2/"
 
 

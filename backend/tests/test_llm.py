@@ -78,6 +78,7 @@ USER = [{"role": "user", "content": "I am Asha Rao, 9876543210"}]
 # --- the client ---------------------------------------------------------------
 
 def test_client_points_at_sarvam():
+    assert llm_service.client.timeout == 30
     assert str(llm_service.client.base_url).rstrip("/") == "https://api.sarvam.ai/v2"
 
 
