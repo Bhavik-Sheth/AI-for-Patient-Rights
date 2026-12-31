@@ -67,6 +67,7 @@ Map<String, dynamic> rung(
   String who, {
   String? phone,
   String? checkedOn,
+  String? url,
 }) => {
   'id': 'r$order',
   'order': order,
@@ -74,7 +75,7 @@ Map<String, dynamic> rung(
   'how': text('Write to $who'),
   'move_up_when': text('No answer from $who'),
   'phone': phone,
-  'url': null,
+  'url': url,
   'checked_on': checkedOn,
 };
 
@@ -83,6 +84,12 @@ final share = find.byKey(const Key('draft-share'));
 final copy = find.byKey(const Key('draft-copy'));
 final download = find.byKey(const Key('draft-download'));
 const newVersion = 'A new version of this draft arrived. Yours is shown.';
+const withdrawn =
+    'A rule your text relied on was withdrawn. Your text may still quote it.';
+const removeC1 = {
+  'type': 'claims_removed',
+  'ids': ['c1'],
+};
 
 void main() {
   late CaseStore store;
@@ -206,6 +213,7 @@ void main() {
     await turn(tester, [draftLine('A newer text.')]);
     expect(bodyText(tester), 'My own words.');
     expect(find.text(newVersion), findsOneWidget);
+    expect(find.text(withdrawn), findsNothing);
 
     // Still asked after more typing and after coming back.
     await tester.enterText(body, 'My own words, again.');
@@ -234,19 +242,57 @@ void main() {
     expect(find.text(newVersion), findsOneWidget);
   });
 
-  testWidgets('a removed claim takes the edited copy with it', (tester) async {
+  testWidgets('a withdrawn rule keeps the edit and says so on return', (
+    tester,
+  ) async {
     await openDraft(tester);
     await tester.enterText(body, 'My words and the quoted rule.');
-    await turn(tester, [
-      {
-        'type': 'claims_removed',
-        'ids': ['c1'],
-      },
-    ]);
+    await turn(tester, [removeC1]);
     expect(find.text('This draft is not in your case.'), findsOneWidget);
 
     await turn(tester, [draftLine('A text without that rule.', [])]);
+    expect(bodyText(tester), 'My words and the quoted rule.');
+    expect(find.text(newVersion), findsOneWidget);
+    expect(find.text(withdrawn), findsOneWidget);
+
+    await tap(tester, find.text('Use the new one'));
     expect(bodyText(tester), 'A text without that rule.');
+    expect(find.text(withdrawn), findsNothing);
+  });
+
+  testWidgets('the warning stays until answered, even for the same text', (
+    tester,
+  ) async {
+    await openDraft(tester);
+    await tester.enterText(body, 'My words and the quoted rule.');
+    await turn(tester, [removeC1]);
+    await turn(tester, [draftLine('My relative is held.', [])]);
+    await tester.enterText(body, 'My words, the rule and more.');
+
+    cases = CaseController(api, store);
+    await show(tester, '/draft/f1');
+    expect(bodyText(tester), 'My words, the rule and more.');
+    expect(find.text(withdrawn), findsOneWidget);
+
+    await tap(tester, find.text('Keep mine'));
+    expect(bodyText(tester), 'My words, the rule and more.');
+    expect(find.text(newVersion), findsNothing);
+    expect(find.text(withdrawn), findsNothing);
+  });
+
+  testWidgets('a rule withdrawn from an older version is said too', (
+    tester,
+  ) async {
+    await openDraft(tester);
+    await tester.enterText(body, 'My words and the quoted rule.');
+    await turn(tester, [
+      draftLine('A newer text.', ['c2']),
+    ]);
+    expect(find.text(withdrawn), findsNothing);
+
+    await turn(tester, [removeC1]);
+    expect(bodyText(tester), 'My words and the quoted rule.');
+    expect(find.text(withdrawn), findsOneWidget);
   });
 
   testWidgets('[blank] parts are highlighted and counted', (tester) async {
@@ -407,6 +453,29 @@ void main() {
     await tap(tester, find.text('Call 000 111'));
     expect(launcher.launched, ['tel:000111']);
     expect(approvals(), ['Call 000 111']);
+  });
+
+  testWidgets('a link is offered only once it was checked', (tester) async {
+    await start(tester);
+    await turn(tester, [
+      {
+        'type': 'ladder',
+        'rungs': [
+          rung(
+            1,
+            'Checked office',
+            url: 'https://example.org/checked',
+            checkedOn: '2026-12-31',
+          ),
+          rung(2, 'Unchecked office', url: 'https://example.com/unchecked'),
+        ],
+      },
+    ]);
+    await show(tester, '/ladder');
+    expect(find.text('Open example.com'), findsNothing);
+    await tap(tester, find.text('Open example.org'));
+    expect(launcher.launched, ['https://example.org/checked']);
+    expect(approvals(), ['Open example.org']);
   });
 
   testWidgets('an empty ladder says so', (tester) async {

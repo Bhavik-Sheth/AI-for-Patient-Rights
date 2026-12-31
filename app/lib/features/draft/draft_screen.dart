@@ -68,11 +68,18 @@ class _EditorState extends State<_Editor> {
   void _save() {
     final cases = CaseScope.of(context);
     final agent = widget.draft.text;
-    // The version the editing started from, until the user picks another.
-    final from = cases.file.draftEdit(widget.draft.id)?.from ?? agent;
+    // What the editing started from stays until the user picks another.
+    final edit = cases.file.draftEdit(widget.draft.id);
     cases.saveDraftEdit(
       widget.draft.id,
-      _typed == agent ? null : (text: _typed, from: from),
+      _typed == agent
+          ? null
+          : (
+              text: _typed,
+              from: edit?.from ?? agent,
+              claimIds: edit?.claimIds ?? widget.draft.claimIds,
+              withdrawn: edit?.withdrawn ?? false,
+            ),
     );
   }
 
@@ -187,7 +194,7 @@ class _EditorState extends State<_Editor> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (edit != null && edit.from != agent)
+          if (edit != null && (edit.from != agent || edit.withdrawn))
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(16),
@@ -195,6 +202,11 @@ class _EditorState extends State<_Editor> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(l10n.draftNewVersion),
+                    if (edit.withdrawn)
+                      Text(
+                        l10n.draftWithdrawn,
+                        style: TextStyle(color: theme.colorScheme.error),
+                      ),
                     const SizedBox(height: 8),
                     OutlinedButton(
                       onPressed: () =>
@@ -205,6 +217,12 @@ class _EditorState extends State<_Editor> {
                       onPressed: () => cases.saveDraftEdit(widget.draft.id, (
                         text: shown,
                         from: agent,
+                        // The kept text may rest on either version's rules.
+                        claimIds: {
+                          ...edit.claimIds,
+                          ...widget.draft.claimIds,
+                        }.toList(),
+                        withdrawn: false,
                       )),
                       child: Text(l10n.draftKeepMine),
                     ),

@@ -48,9 +48,9 @@ class _RungCard extends StatelessWidget {
     final cases = CaseScope.of(context);
     final language = cases.language;
     final checkedOn = rung.checkedOn;
-    // A number with no date it was checked on is not verified.
+    // A number or link with no date it was checked on is not verified.
     final number = checkedOn == null ? null : rung.phone;
-    final url = rung.url == null ? null : Uri.tryParse(rung.url!);
+    final url = checkedOn == null ? null : Uri.tryParse(rung.url ?? '');
 
     /// The tap goes on the timeline, then the device takes over.
     Future<void> open(String label, Uri uri, String failed) async {
