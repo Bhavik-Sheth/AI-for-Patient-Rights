@@ -230,8 +230,7 @@ async def test_no_chunk_sends_a_value_found_on_its_section(db, document, monkeyp
     windows = HierarchicalChunker()._sliding_window(written)
     if long:
         assert windows[1].startswith(rest)  # cut off from the words that mark the value
-    # A summary repeats the value on its own
-    sent = ingesting(monkeypatch, [ParsedSection(heading="Discharge", text=written)], f"Summary: {value}.")
+    sent = ingesting(monkeypatch, [ParsedSection(heading="Discharge", text=written)], "A summary.")
 
     await ingest(db, document)
 
@@ -279,16 +278,17 @@ async def test_words_outside_a_detected_occurrence_are_kept(db, document, monkey
     assert sent == [PREFIX + summary, PREFIX + summary, f"{PREFIX}[Discharge] {embedded}"]
 
 
-async def test_a_whole_value_repeated_without_its_title_is_masked(db, document, monkeypatch):
+async def test_a_phrase_taken_for_a_name_is_masked_only_there(db, document, monkeypatch):
+    summary = "The Hospital must follow the circular on health insurance."
     sections = [
-        ParsedSection(heading="Facts", text="The family wrote to Dr\nAsha Rao."),
-        ParsedSection(heading="Asha Rao", text="Asha Rao did not reply. Rao Road was closed."),
+        ParsedSection(heading="MASTER CIRCULAR ON HEALTH INSURANCE BUSINESS", text="The circular on health insurance."),
+        ParsedSection(heading="Records", text="Signed by the Dr.\nThe Hospital shall keep records. The Hospital may charge."),
     ]
-    sent = ingesting(monkeypatch, sections, "A summary.")
+    sent = ingesting(monkeypatch, sections, summary)
 
     await ingest(db, document)
 
-    assert sent[-2:] == [
-        f"{PREFIX}[Facts] The family wrote to Dr <NAME_1> <NAME_1>.",
-        f"{PREFIX}[<NAME_1> <NAME_1>] <NAME_1> <NAME_1> did not reply. Rao Road was closed.",
+    assert sent == [PREFIX + summary] * 3 + [
+        f"{PREFIX}[MASTER <NAME_1> <NAME_1> <NAME_1> <NAME_1> BUSINESS] The circular on health insurance.",
+        f"{PREFIX}[Records] Signed by the Dr. <NAME_1> <NAME_1> shall keep records. The Hospital may charge.",
     ]

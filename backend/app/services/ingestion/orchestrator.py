@@ -83,10 +83,9 @@ class IngestionOrchestrator:
 
             # Step 6: Embed all chunks. Passages are cut from masked copies of the sections: a window
             # can start partway into a value, or just past the title or label that marks it
-            masked, repeated = self._mask_sections(sections)
-            passages = chunker.chunk_document(masked, l1_summary, l2_summaries).l3_chunks
+            passages = chunker.chunk_document(self._mask_sections(sections), l1_summary, l2_summaries).l3_chunks
             summaries = [hierarchical.l1_summary] + [c["summary"] for c in hierarchical.l2_chunks]
-            embeddings = await embedder.embed_documents(summaries, names=repeated)
+            embeddings = await embedder.embed_documents(summaries)
             # Redacting these again would join values across what were separate lines
             embeddings += await embedder.embed_documents([p["text"] for p in passages], masked=True)
 
@@ -186,25 +185,20 @@ class IngestionOrchestrator:
         return await asyncio.gather(*[bounded(c) for c in l3_chunks])
 
     @staticmethod
-    def _mask_sections(sections: list[dict]) -> tuple[list[dict], list[str]]:
+    def _mask_sections(sections: list[dict]) -> list[dict]:
         """
         Copies of the sections with each word of a personal detail replaced by a placeholder,
-        so they chunk into the same windows. Also returns the details to mask wherever repeated.
+        so they chunk into the same windows.
         """
-        found = redact([s[key] or "" for s in sections for key in ("heading", "text")])[1].values()
-        # A phrase or a long number cannot pass for an ordinary word, as one captured word can
-        repeated = [v for v in found if len(v.split()) > 1 or sum(map(str.isdigit, v)) >= 6]
-
         def mask(text: str) -> str:
-            (text,), mapping = redact([text], repeated, split_names=False)
+            (text,), mapping = redact([text])
             for placeholder, value in mapping.items():
                 # One per word, keeping the full stops that the chunker splits sentences on
                 words = [placeholder + (word[-1] if word[-1] in ".!?" else "") for word in value.split()]
                 text = text.replace(placeholder, " ".join(words))
             return text
 
-        masked = [{"heading": mask(s["heading"] or ""), "text": mask(s["text"])} for s in sections]
-        return masked, repeated
+        return [{"heading": mask(s["heading"] or ""), "text": mask(s["text"])} for s in sections]
 
     @staticmethod
     def _sha256(file_path: str) -> str:

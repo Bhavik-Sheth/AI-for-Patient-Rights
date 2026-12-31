@@ -38,6 +38,16 @@ _UNITS = (
     rf"(?![{_DEVANAGARI}])"
 )
 
+_TITLE = r"(?i:mr|mrs|ms|miss|master|dr|smt|shri|sri|shrimati|kum|kumari)"
+_DEVANAGARI_TITLE = r"(?:श्रीमती|श्री|डॉ|सौ|कु)"
+_LINE_BREAK = r"[ \t]*\r?\n[ \t]*"
+
+
+def _second_title(title: str) -> str:
+    """The bracketed title in "Dr. (Mrs.) Sunita Patil"."""
+    return rf"\.?[ \t]*\({title}\.?\)"
+
+
 # Each pattern's "v" group is the span that gets replaced.
 _PATTERNS = [
     ("EMAIL", re.compile(r"(?P<v>[\w.+-]+@[\w-]+(?:\.[\w-]+)+)", re.ASCII)),
@@ -67,15 +77,20 @@ _PATTERNS = [
     )),
     # Aadhaar
     ("ID", re.compile(rf"(?<![A-Za-z0-9_])(?P<v>\d{{4}}{_GAP}\d{{4}}{_GAP}\d{{4}}){_END}")),
-    # Names that follow a title
-    ("NAME", re.compile(
-        r"\b(?i:mr|mrs|ms|miss|master|dr|smt|shri|sri|shrimati|kum|kumari)(?:\.\s*|\s+)"
-        rf"(?P<v>{_LATIN_WORD}(?:(?:[ \t]+|(?<=\.)){_LATIN_WORD}){{0,3}})"
+    # Names that follow a title, on the same line or the next. These are lookaheads so that every
+    # title is tried, even one inside another match: "Dr. Mrs. Sunita Patil", "MS\nDr. Anil Sharma"
+    *(("NAME", re.compile(
+        rf"(?=\b{_TITLE}{gap}(?P<v>{_LATIN_WORD}(?:(?:[ \t]+|(?<=\.)){_LATIN_WORD}){{0,3}}))"
+    )) for gap in (
+        rf"(?:(?:\.|{_second_title(_TITLE)})[ \t]*|[ \t]+)",
+        rf"(?:\.|{_second_title(_TITLE)})?{_LINE_BREAK}",
     )),
     # "सौ" and "कु" need their dot: "सौ" alone means a hundred
-    ("NAME", re.compile(
-        rf"(?<![{_DEVANAGARI}])(?:(?:श्रीमती|श्री|डॉ)(?:\.\s*|\s+)|(?:सौ|कु)\.\s*)"
-        rf"(?P<v>{_DEVANAGARI_WORD}(?:[ \t]+{_DEVANAGARI_WORD})?)"
+    *(("NAME", re.compile(
+        rf"(?=(?<![{_DEVANAGARI}]){title}(?P<v>{_DEVANAGARI_WORD}(?:[ \t]+{_DEVANAGARI_WORD})?))"
+    )) for title in (
+        rf"(?:{_DEVANAGARI_TITLE}(?:\.|{_second_title(_DEVANAGARI_TITLE)})[ \t]*|(?:श्रीमती|श्री|डॉ)[ \t]+)",
+        rf"(?:{_DEVANAGARI_TITLE}(?:\.|{_second_title(_DEVANAGARI_TITLE)})|(?:श्रीमती|श्री|डॉ)){_LINE_BREAK}",
     )),
 ]
 
@@ -84,19 +99,15 @@ _PLACEHOLDER = re.compile(r"<(?:PHONE|EMAIL|ID|NAME)_\d+>")
 _PARTIAL_PLACEHOLDER = re.compile(r"<[A-Z]*_?\d*\Z")
 
 
-def redact(
-    texts: Sequence[str], names: Sequence[str] = (), *, split_names: bool = True
-) -> tuple[list[str], dict[str, str]]:
+def redact(texts: Sequence[str], names: Sequence[str] = ()) -> tuple[list[str], dict[str, str]]:
     """Return the redacted texts and a placeholder -> original mapping shared by all of them."""
-    # Each known name and, with split_names, each part of it that is long enough to stand alone
+    # Each known name, and each part of it that is long enough to stand alone
     known = []
     for name in names:
-        # Matching runs on ASCII digits, so a known number must be written with them too
-        parts = name.translate(_DEVANAGARI_DIGITS).split()
+        parts = name.split()
         if parts:
             known.append(r"\s+".join(map(re.escape, parts)))
-        if split_names:
-            known += [re.escape(part) for part in parts if len(part) >= 3]
+        known += [re.escape(part) for part in parts if len(part) >= 3]
     patterns = _PATTERNS + [
         ("NAME", re.compile(rf"(?<!\w)(?P<v>{name}){_END}", re.IGNORECASE))
         for name in known

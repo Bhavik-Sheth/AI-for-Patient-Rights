@@ -37,15 +37,10 @@ class Embedder:
         (text,), _ = redact([text], names)
         return (await self._embed_with_retry([QUERY_PREFIX + text]))[0]
 
-    async def embed_documents(
-        self, texts: list[str], names: Sequence[str] = (), *, masked: bool = False
-    ) -> list[list[float]]:
-        """
-        Embed texts to be searched. Personal details, and the given values as whole phrases,
-        are redacted unless the caller has masked them already.
-        """
+    async def embed_documents(self, texts: list[str], *, masked: bool = False) -> list[list[float]]:
+        """Embed texts to be searched, redacting personal details unless the caller has masked them."""
         if not masked:
-            texts, _ = redact(texts, names, split_names=False)
+            texts, _ = redact(texts)
         inputs = [DOCUMENT_PREFIX + text for text in texts]
         embeddings: list[list[float]] = []
         for i in range(0, len(inputs), BATCH_SIZE):
