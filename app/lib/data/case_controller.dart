@@ -93,6 +93,13 @@ class CaseController extends ChangeNotifier {
     return true;
   }
 
+  /// Names the case, for the list of saved ones. The first name stays.
+  void nameCase(String title) {
+    if (_file.title.isNotEmpty) return;
+    _change(_file.copyWith(title: title));
+    notifyListeners();
+  }
+
   void addEvent(TimelineEvent event) {
     _change(_file.copyWith(timeline: [..._file.timeline, event]));
     notifyListeners();
