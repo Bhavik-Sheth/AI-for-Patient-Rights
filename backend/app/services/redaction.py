@@ -14,17 +14,28 @@ _DEVANAGARI_WORD = rf"[{_DEVANAGARI}\u200c\u200d]+"
 # A capitalised word or an initial, but not a currency
 _LATIN_WORD = r"(?!(?:Rs|INR)(?![A-Za-z]))[A-Z](?:[A-Za-z'’]+|\.)?"
 
+_DATE = (
+    r"(?:\d{1,2}[-/.]\d{1,2}[-/.](?:\d{4}|\d{2})|\d{4}[-/.]\d{1,2}[-/.]\d{1,2}"
+    r"|\d{1,2}[-/. ]?(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*[-/. ]?(?:\d{4}|\d{2}))"
+)
+# The lookahead also covers a range such as 01/04/2026-31/03/2027
 _NOT_AMOUNT_OR_DATE = (
     r"(?!(?:Rs|INR)(?![A-Za-z]))(?!\d{1,3},\d{2,3})"
-    r"(?!(?:\d{1,2}[-/.]\d{1,2}[-/.](?:\d{4}|\d{2})|\d{4}[-/.]\d{1,2}[-/.]\d{1,2})(?![A-Z0-9/-]))"
+    rf"(?!{_DATE}(?:[-–]{_DATE})?(?![A-Z0-9/-]))"
 )
 # Letters before a space, as in "MH 88231"
 _SPACED_PREFIX = r"(?-i:[A-Z]{1,4})[ \t]+"
 _ID_TOKEN = r"[A-Z0-9](?:[A-Z0-9_/.-]*[A-Z0-9])?"
+_TOKEN_END = r"(?![A-Z0-9_]|[/.-][A-Z0-9])"
+# A bare label also precedes amounts with paise and policy years such as 2026-27
+_NOT_PAISE_OR_YEARS = rf"(?!(?:\d+\.\d{{1,2}}|(?:19|20)\d\d[-/](?:19|20)?\d\d){_TOKEN_END})"
 # A number followed by one of these is a fact the model needs, not an ID
 _UNITS = (
-    r"days?|hours?|hrs?|weeks?|months?|years?|yrs?|percent|%|rupees?|rs|inr|lakhs?|lacs?|crores?|cr|thousand"
-    r"|दिन|दिवस|तास|घंटे|महीने|महिने|साल|वर्ष|रुपये|रुपए|रुपया|लाख|हजार|करोड़|कोटी"
+    r"(?:days?|hours?|hrs?|weeks?|months?|years?|yrs?|percent|%|rupees?|rs|inr|lakhs?|lacs?|crores?|cr|thousand)"
+    r"(?![A-Za-z])"
+    r"|(?:दिन|दिवस|तास|घंटे|महीने|महिने|साल|वर्ष|रुपये|रुपए|रुपया|लाख|हजार|करोड़|कोटी)"
+    r"(?:(?:ां|ा|ं)?(?:त|नी|ने|चा|ची|चे|च्या|साठी|पर्यंत|नंतर)|ां|ों)?"
+    rf"(?![{_DEVANAGARI}])"
 )
 
 # Each pattern's "v" group is the span that gets replaced.
@@ -43,11 +54,11 @@ _PATTERNS = [
     # (a letter before a digit, a "/", or 6+ digits) and be on the same line
     ("ID", re.compile(
         r"(?:\b(?:policy|claim|member|TPA)|पॉलिसी|क्लेम)[ \t]*[:#][ \t.:#-]*"
-        rf"(?P<v>{_NOT_AMOUNT_OR_DATE}"
+        rf"(?P<v>{_NOT_AMOUNT_OR_DATE}{_NOT_PAISE_OR_YEARS}"
         rf"(?:{_SPACED_PREFIX}(?=(?:[/.-]*\d){{4}})"
         r"|(?=[0-9_/.-]*[A-Z][A-Z_/.-]*\d|[A-Z0-9_.-]*/[A-Z0-9_/.-]*?\d|(?:[A-Z_/.-]*\d){6}))"
         rf"{_ID_TOKEN})"
-        rf"(?![A-Z0-9_]|[/.-][A-Z0-9])(?![ \t]*(?:{_UNITS})(?![A-Za-z]))",
+        rf"{_TOKEN_END}(?![ \t]*/-)(?![ \t]*(?:{_UNITS}))",
         re.IGNORECASE,
     )),
     # Indian mobile numbers

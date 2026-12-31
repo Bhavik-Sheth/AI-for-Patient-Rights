@@ -81,6 +81,11 @@ def test_known_name_with_attached_suffix():
     ("Claim: 20261234", "Claim: <ID_1>"),
     ("Claim: MH88231.", "Claim: <ID_1>."),
     ("क्लेम: MH 88231", "क्लेम: <ID_1>"),
+    # "दिनांक" (date) starts like "दिन" (day) but is not a unit
+    ("क्लेम: P/123456/01/2026 दिनांक 17-12-2026", "क्लेम: <ID_1> दिनांक 17-12-2026"),
+    ("पॉलिसी: MH88231 दिनांक 01-04-2026", "पॉलिसी: <ID_1> दिनांक 01-04-2026"),
+    ("क्लेम: 445566 दिनांक", "क्लेम: <ID_1> दिनांक"),
+    ("Policy: 2026-27/123456", "Policy: <ID_1>"),
 ])
 def test_more_policy_and_id_forms(text, expected):
     _check(text, expected)
@@ -94,6 +99,11 @@ def test_more_policy_and_id_forms(text, expected):
     # 6+ digits or a '/', but followed by a unit or currency word
     "Claim: 150000 rupees", "Claim: 5000000 rupees", "क्लेम: 150000 रुपये", "Claim: 5/12 months",
     "Claim: 50000/- only", "Claim:\n445566",
+    # amounts, month-name dates, policy years and date ranges
+    "Claim: 150000/-", "Claim: 45000.00", "TPA: 12500.50", "Claim: 17-Dec-2026",
+    "Policy: 01-Jan-2026 to 31-Dec-2026", "Policy: 2026-27", "Policy: 2026-2027", "Policy: 01/04/2026-31/03/2027",
+    # Devanagari units with attached suffixes
+    "क्लेम: 150000 दिवसांत", "क्लेम: 150000 वर्षांसाठी", "पॉलिसी: 150000 दिनों", "क्लेम: 150000 रुपयांचा",
 ])
 def test_labels_do_not_swallow_amounts_or_dates(keep):
     _check(keep, keep)
