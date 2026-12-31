@@ -2,8 +2,10 @@ import pytest
 from sqlalchemy import func, select
 
 from app.main import app
+from app.models.db import CaseAttachment, CaseSuggestedActions, ComplaintDraft, ComplaintTemplate
 from app.models.db.case import Case
 from app.services.query_pipeline import QueryPipeline
+from app.services.storage_service import storage_service
 
 CASE = "/api/v1/cases/{case_id}"
 
@@ -95,3 +97,51 @@ async def test_query_uses_own_case_or_makes_one(client, auth, db, case_of_a, no_
     r = await client.post("/api/v1/query", json=body, headers=auth("user-c"))
     assert r.status_code == 200
     assert await db.scalar(select(func.count()).select_from(Case).where(Case.user_id == "user-c")) == 1
+
+
+async def test_other_users_child_ids_are_refused(client, auth, db, case_of_a, monkeypatch):
+    """user-b passes the case gate with their own case, then names user-a's rows."""
+    async def stored(*args):
+        return "leaked"
+
+    monkeypatch.setattr(storage_service, "generate_presigned_get", stored)
+    monkeypatch.setattr(storage_service, "object_size", stored)
+
+    template = ComplaintTemplate(
+        template_name="t", authority_name="a", grievance_type="billing", required_variables=[], template_body="b"
+    )
+    attachment = CaseAttachment(
+        case_id=case_of_a, original_filename="a.pdf", file_type="application/pdf",
+        file_size_bytes=1, storage_key="k", upload_confirmed=True, notes="a's note",
+    )
+    suggestion = CaseSuggestedActions(case_id=case_of_a, suggested_actions=[])
+    db.add_all([template, attachment, suggestion])
+    await db.flush()
+    draft = ComplaintDraft(case_id=case_of_a, template_id=template.template_id, rendered_letter="a's letter")
+    db.add(draft)
+    await db.commit()
+
+    r = await client.post("/api/v1/cases", json={"name": "B's case"}, headers=auth("user-b"))
+    base = f"/api/v1/cases/{r.json()['case_id']}"
+    att = f"{base}/attachments/{attachment.id}"
+    dr = f"{base}/drafts/{draft.draft_id}"
+    calls = [
+        ("GET", f"{att}/download-url", None, 404),
+        ("PATCH", att, {"notes": "b"}, 404),
+        ("DELETE", att, None, 404),
+        ("POST", f"{base}/attachments/confirm", {"attachment_id": attachment.id, "file_size_bytes": 1}, 404),
+        ("GET", dr, None, 404),
+        ("PATCH", dr, {"action": "finalize"}, 400),
+        ("PATCH", f"{dr}/status", {"status": "sent"}, 400),
+        ("DELETE", dr, None, 404),
+        ("POST", f"{base}/acknowledge", {"suggestion_id": suggestion.suggestion_id, "patient_edited_actions": []}, 404),
+    ]
+    for method, url, body, status in calls:
+        r = await client.request(method, url, json=body, headers=auth("user-b"))
+        assert r.status_code == status, (method, url, r.text)
+
+    for row in (attachment, draft, suggestion):
+        await db.refresh(row)
+    assert (attachment.notes, attachment.deleted) == ("a's note", False)
+    assert (draft.status, draft.deleted, draft.finalized_at) == ("draft", False, None)
+    assert not suggestion.acknowledged

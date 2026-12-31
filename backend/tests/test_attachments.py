@@ -1,6 +1,7 @@
 from types import SimpleNamespace
 
 import pytest
+from sqlalchemy import func, select
 
 from app.models.db import CaseAttachment
 from app.services.storage_service import storage_service
@@ -33,8 +34,8 @@ def api(client, auth, case_of_a):
     """Attachment calls of user-a on their own case."""
     base = f"/api/v1/cases/{case_of_a}/attachments"
 
-    async def upload_url(filename="x.pdf"):
-        body = {"original_filename": filename, "file_type": "application/pdf", "file_size_bytes": 100}
+    async def upload_url(filename="x.pdf", size=100):
+        body = {"original_filename": filename, "file_type": "application/pdf", "file_size_bytes": size}
         return await client.post(f"{base}/upload-url", json=body, headers=auth("user-a"))
 
     async def confirm(attachment_id):
@@ -45,6 +46,13 @@ def api(client, auth, case_of_a):
         return (await client.get(base, headers=auth("user-a"))).json()
 
     return SimpleNamespace(case=case_of_a, upload_url=upload_url, confirm=confirm, listed=listed)
+
+
+@pytest.mark.parametrize("size", [-1_000_000_000, 0])
+async def test_declared_size_must_be_positive(api, storage, db, size):
+    # A negative pending row would lower the sum behind the case total
+    assert (await api.upload_url(size=size)).status_code == 422
+    assert await db.scalar(select(func.count()).select_from(CaseAttachment)) == 0
 
 
 async def test_confirm_stores_the_real_size(api, storage):
