@@ -13,11 +13,15 @@ import 'package:speech_to_text_platform_interface/speech_to_text_platform_interf
 class FakeVoice implements VoiceInput {
   bool works = true;
   bool stopped = false;
+  var checks = 0;
   String? language;
   StreamController<String>? words;
 
   @override
-  Future<bool> available() async => works;
+  Future<bool> available() async {
+    checks++;
+    return works;
+  }
 
   @override
   Stream<String> listen(String lang) {
@@ -89,7 +93,12 @@ void main() {
     submitted = 0;
   });
 
-  Future<void> pump(WidgetTester tester, {String language = 'en'}) async {
+  Future<void> pump(
+    WidgetTester tester, {
+    String language = 'en',
+    bool consented = true,
+    Future<bool> Function()? ask,
+  }) async {
     await tester.pumpWidget(
       MaterialApp(
         localizationsDelegates: const [
@@ -105,7 +114,13 @@ void main() {
                   onSubmitted: (_) => submitted++,
                 ),
               ),
-              MicButton(controller: box, language: language, voice: voice),
+              MicButton(
+                controller: box,
+                language: language,
+                consented: consented,
+                ask: ask ?? () async => true,
+                voice: voice,
+              ),
             ],
           ),
         ),
@@ -125,6 +140,40 @@ void main() {
     expect(mic, findsNothing);
     await tester.enterText(find.byType(TextField), 'Typed by hand');
     expect(box.text, 'Typed by hand');
+  });
+
+  testWidgets('the recogniser is not touched until the user agrees', (
+    tester,
+  ) async {
+    var agrees = false;
+    await pump(tester, consented: false, ask: () async => agrees);
+    // Starting it can ask for the microphone, so the button shows without that.
+    expect(voice.checks, 0);
+    await tester.tap(mic);
+    await tester.pumpAndSettle();
+    expect(voice.checks, 0);
+    expect(voice.words, isNull);
+
+    agrees = true;
+    await tester.tap(mic);
+    await tester.pump();
+    await say(tester, 'we are held');
+    expect(box.text, 'we are held');
+  });
+
+  testWidgets('no microphone after agreeing: says so and goes away', (
+    tester,
+  ) async {
+    voice.works = false;
+    await pump(tester, consented: false);
+    await tester.tap(mic);
+    await tester.pumpAndSettle();
+    expect(voice.words, isNull);
+    expect(mic, findsNothing);
+    expect(
+      find.text('Could not hear you. You can type instead.'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('speech fills the box and is never sent by itself', (

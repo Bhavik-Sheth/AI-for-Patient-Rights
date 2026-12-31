@@ -130,6 +130,8 @@ void main() {
   late RecordingLauncher launcher;
 
   setUp(() => UrlLauncherPlatform.instance = launcher = RecordingLauncher());
+  // The plugin starts once in a test run, so one stand-in serves every test.
+  final recogniser = FakeRecogniser();
 
   testWidgets('the lead story reaches the quoted right in 7 taps', (
     tester,
@@ -674,8 +676,8 @@ void main() {
   });
 
   testWidgets('the mic on intake writes into the message box', (tester) async {
-    final recogniser = FakeRecogniser();
     SpeechToTextPlatform.instance = recogniser;
+    recogniser.localeId = null;
     await pumpApp(tester, location: '/intake');
     await tap(tester, find.byTooltip('Speak'));
     recogniser.hear('a made-up bill', last: true);
@@ -686,6 +688,26 @@ void main() {
     await tester.pump(const Duration(seconds: 10));
     // Speaking sends nothing.
     expect(cases.file.messages, isEmpty);
+  });
+
+  testWidgets('the mic hears nothing before consent', (tester) async {
+    SpeechToTextPlatform.instance = recogniser;
+    recogniser.localeId = null;
+    await pumpApp(tester, store: MemoryStore(), location: '/intake');
+    await tap(tester, find.byTooltip('Speak'));
+    expect(find.textContaining('speech service'), findsOneWidget);
+    await tap(tester, find.text('Not now'));
+    expect(recogniser.localeId, isNull);
+    expect(cases.consent, isFalse);
+
+    await tap(tester, find.byTooltip('Speak'));
+    expect(recogniser.localeId, isNull);
+    await tap(tester, find.text('I agree'));
+    expect(recogniser.localeId, 'en-IN');
+    expect(cases.consent, isTrue);
+    await tap(tester, find.byTooltip('Stop listening'));
+    // Lets the recogniser's own timers run out.
+    await tester.pump(const Duration(seconds: 10));
   });
 
   testWidgets('a long message is cut to 4000 characters', (tester) async {

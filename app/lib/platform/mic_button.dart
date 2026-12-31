@@ -12,6 +12,8 @@ class MicButton extends StatefulWidget {
     super.key,
     required this.controller,
     required this.language,
+    required this.consented,
+    required this.ask,
     this.voice,
   });
 
@@ -19,6 +21,13 @@ class MicButton extends StatefulWidget {
 
   /// `en` or `hi`.
   final String language;
+
+  /// The user has already agreed to speech leaving the device. Until then the
+  /// recogniser is not started at all: starting it can ask for the microphone.
+  final bool consented;
+
+  /// Asks for that agreement when the button is tapped. True if it is given.
+  final Future<bool> Function() ask;
 
   /// For tests. The app leaves it out.
   final VoiceInput? voice;
@@ -29,13 +38,15 @@ class MicButton extends StatefulWidget {
 
 class _MicButtonState extends State<MicButton> {
   late final _voice = widget.voice ?? voiceInput;
-  var _available = false;
+  // Before consent nothing can be checked, so the button shows to be tapped.
+  late var _available = !widget.consented;
+  var _asking = false;
   StreamSubscription<String>? _words;
 
   @override
   void initState() {
     super.initState();
-    _check();
+    if (widget.consented) _check();
   }
 
   @override
@@ -51,6 +62,26 @@ class _MicButtonState extends State<MicButton> {
     final available = await _voice.available();
     if (mounted) setState(() => _available = available);
   }
+
+  Future<void> _tap() async {
+    if (_asking) return;
+    if (widget.consented) return _start();
+    _asking = true;
+    try {
+      if (!await widget.ask() || !mounted) return;
+      final available = await _voice.available();
+      if (!mounted) return;
+      if (available) return _start();
+      _sayFailed();
+      setState(() => _available = false);
+    } finally {
+      _asking = false;
+    }
+  }
+
+  void _sayFailed() => ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(content: Text(AppLocalizations.of(context).voiceFailed)),
+  );
 
   void _start() {
     final controller = widget.controller;
@@ -71,9 +102,7 @@ class _MicButtonState extends State<MicButton> {
         },
         onError: (Object _) {
           if (!mounted) return;
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(AppLocalizations.of(context).voiceFailed)),
-          );
+          _sayFailed();
           _finish();
           _check();
         },
@@ -101,7 +130,7 @@ class _MicButtonState extends State<MicButton> {
     return IconButton(
       icon: Icon(listening ? Icons.stop : Icons.mic),
       tooltip: listening ? l10n.stopListening : l10n.speak,
-      onPressed: listening ? _stop : _start,
+      onPressed: listening ? _stop : _tap,
     );
   }
 }
