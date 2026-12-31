@@ -1,4 +1,6 @@
 import asyncio
+import threading
+import time
 from functools import lru_cache
 import jwt
 from fastapi import Request, HTTPException, Security, Depends
@@ -17,10 +19,50 @@ class UserAuth:
         self.user_id = user_id
         self.is_authenticated = is_authenticated
 
+class _JWKSClient(jwt.PyJWKClient):
+    """PyJWKClient that unauthenticated callers cannot make fetch over and over.
+
+    PyJWKClient refetches for every unknown kid, forgets its keys when a fetch
+    fails, and waits 30 s for a reply.
+    """
+
+    LIFESPAN = 300  # seconds before the keys are refreshed, so withdrawn keys stop working
+    COOLDOWN = 30  # minimum seconds between fetch attempts, successful or not
+
+    def __init__(self, url: str):
+        super().__init__(url, cache_jwk_set=False, timeout=5)
+        self._lock = threading.Lock()
+        self._keys = []
+        self._fetched_at = self._attempted_at = float("-inf")
+
+    def get_signing_key(self, kid: str) -> jwt.PyJWK:
+        key = self.match_kid(self._keys, kid)
+        now = time.monotonic()
+        # A known key needs no lock when it is fresh, or when a refresh was just attempted
+        if key and (now - self._fetched_at < self.LIFESPAN or now - self._attempted_at < self.COOLDOWN):
+            return key
+
+        # Requests arriving together wait here and share one fetch
+        with self._lock:
+            now = time.monotonic()
+            wanted = now - self._fetched_at >= self.LIFESPAN or not self.match_kid(self._keys, kid)
+            if wanted and now - self._attempted_at >= self.COOLDOWN:
+                self._attempted_at = now
+                try:
+                    self._keys = self.get_signing_keys(refresh=True)
+                    self._fetched_at = now
+                except Exception:
+                    pass  # keep the previous keys
+            key = self.match_kid(self._keys, kid)
+
+        if not key:
+            raise jwt.PyJWKClientError("No signing key matches the token")
+        return key
+
 # One client per URL, so fetched keys stay cached between requests
 @lru_cache
-def _jwks_client(url: str) -> jwt.PyJWKClient:
-    return jwt.PyJWKClient(url)
+def _jwks_client(url: str) -> _JWKSClient:
+    return _JWKSClient(url)
 
 def signing_key(token: str) -> Any:
     url = f"{settings.SUPABASE_URL}/auth/v1/.well-known/jwks.json"
