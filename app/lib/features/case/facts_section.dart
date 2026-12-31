@@ -1,9 +1,12 @@
+import 'package:clock/clock.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/case_controller.dart';
 import '../../data/models.dart';
 import '../../l10n/app_localizations.dart';
+import 'day_and_time.dart';
+import 'timer_start.dart';
 
 /// The fields that take one of a few values. The rest are typed.
 const _choices = {
@@ -22,8 +25,13 @@ const _choices = {
   ],
 };
 
-String _shown(AppLocalizations l10n, String field, Object? value) {
+String _shown(BuildContext context, String field, Object? value) {
+  final l10n = AppLocalizations.of(context);
   if (value == null) return l10n.notSet;
+  if (field == 'incident_at') {
+    final time = DateTime.tryParse('$value');
+    if (time != null) return dayAndTime(context, time);
+  }
   if (!(_choices[field]?.contains(value) ?? false)) return '$value';
   return l10n.factValue(
     field == 'state_code' && value == 'other' ? 'other_state' : '$value',
@@ -46,16 +54,52 @@ class _FactsSectionState extends State<FactsSection> {
 
   CaseController get _cases => widget.cases;
 
+  /// The contract wants a time with its offset, so it is picked, never typed.
+  /// Null if nothing was chosen; `(null,)` to empty the field.
+  Future<(Object?,)?> _askWhen() async {
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final pick = await showDialog<bool>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: Text(l10n.factLabel('incident_at')),
+        children: [
+          for (final (value, label) in [
+            (true, l10n.chooseDateTime),
+            (false, l10n.notSet),
+          ])
+            SimpleDialogOption(
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+              onPressed: () => Navigator.pop(context, value),
+              child: Text(label),
+            ),
+        ],
+      ),
+    );
+    if (pick == null || !mounted) return null;
+    if (!pick) return (null,);
+    final time = await pickPastTime(context);
+    if (time == null) return null;
+    if (time.isAfter(clock.now())) {
+      messenger.showSnackBar(SnackBar(content: Text(l10n.futureTime)));
+      return null;
+    }
+    // In UTC, so the offset is part of the text.
+    return (time.toUtc().toIso8601String(),);
+  }
+
   Future<void> _edit(String field) async {
     final old = _cases.file.facts[field];
     final choices = _choices[field];
     // A one-value record, to tell "closed" from "emptied".
-    final answer = await showDialog<(Object?,)>(
-      context: context,
-      builder: (_) => choices == null
-          ? _TextDialog(field, old)
-          : _ChoiceDialog(field, choices),
-    );
+    final answer = field == 'incident_at'
+        ? await _askWhen()
+        : await showDialog<(Object?,)>(
+            context: context,
+            builder: (_) => choices == null
+                ? _TextDialog(field, old)
+                : _ChoiceDialog(field, choices),
+          );
     if (answer == null || !mounted) return;
     final (value,) = answer;
     if (value == old) return;
@@ -102,7 +146,7 @@ class _FactsSectionState extends State<FactsSection> {
               for (final field in Facts.fields)
                 ListTile(
                   title: Text(l10n.factLabel(field)),
-                  subtitle: Text(_shown(l10n, field, facts[field])),
+                  subtitle: Text(_shown(context, field, facts[field])),
                   trailing: const Icon(Icons.edit_outlined),
                   onTap: () => _edit(field),
                 ),
@@ -130,7 +174,7 @@ class _ChoiceDialog extends StatelessWidget {
           SimpleDialogOption(
             padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
             onPressed: () => Navigator.pop(context, (value,)),
-            child: Text(_shown(l10n, field, value)),
+            child: Text(_shown(context, field, value)),
           ),
       ],
     );

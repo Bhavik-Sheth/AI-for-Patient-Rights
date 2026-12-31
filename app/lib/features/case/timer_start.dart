@@ -49,7 +49,7 @@ Future<void> askAndStartTimer(BuildContext context, AgentAction action) async {
     case _Start.justNow:
       start = clock.now();
     case _Start.pick:
-      start = await _pickTime(context);
+      start = await pickPastTime(context);
     case _Start.dontKnow:
       await _sayWhomToAsk(context, cases);
       return;
@@ -65,13 +65,15 @@ Future<void> askAndStartTimer(BuildContext context, AgentAction action) async {
   }
 }
 
-Future<DateTime?> _pickTime(BuildContext context) async {
+/// Asks for a date and a time, in the device's zone. Null if either is
+/// cancelled. The time can still be later today than now.
+Future<DateTime?> pickPastTime(BuildContext context) async {
   final now = clock.now();
   final day = await showDatePicker(
     context: context,
     initialDate: now,
     currentDate: now,
-    firstDate: DateTime(now.year - 1, now.month, now.day),
+    firstDate: DateTime(now.year - 5),
     lastDate: now,
   );
   if (day == null || !context.mounted) return null;

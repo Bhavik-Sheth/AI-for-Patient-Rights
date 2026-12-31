@@ -451,6 +451,39 @@ void main() {
       expect(find.text('Update my plan'), findsOneWidget);
     });
 
+    testWidgets('when it happened is picked and saved with its offset', (
+      tester,
+    ) async {
+      await open(tester);
+      await tap(tester, 'Case details');
+      await tap(tester, 'When it happened');
+      expect(find.byType(TextField), findsNothing);
+      await tap(tester, 'Choose date and time');
+      await tap(tester, 'OK');
+      await tap(tester, 'OK');
+
+      final saved = cases.file.facts.incidentAt!;
+      expect(
+        saved,
+        matches(
+          r'^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$',
+        ),
+      );
+      expect(DateTime.parse(saved).isAfter(clock.now()), isFalse);
+      expect(find.text(saved), findsNothing, reason: 'shown as a date');
+      expect(find.text('Update my plan'), findsOneWidget);
+
+      await tap(tester, 'When it happened');
+      await tap(tester, 'Choose date and time');
+      await tap(tester, 'Cancel');
+      expect(cases.file.facts.incidentAt, saved);
+
+      await tap(tester, 'When it happened');
+      await tester.tap(find.widgetWithText(SimpleDialogOption, 'Not set'));
+      await tester.pumpAndSettle();
+      expect(cases.file.facts.incidentAt, isNull);
+    });
+
     testWidgets('the bill amount must be a number', (tester) async {
       await open(tester);
       await tap(tester, 'Case details');

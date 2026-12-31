@@ -87,6 +87,7 @@
   "updatePlan": "Update my plan",
   "notSet": "Not set",
   "amountNotNumber": "Type the amount in numbers.",
+  "futureTime": "That time is in the future.",
   "factLabel": "{field, select, state_code{State} city{City} hospital_name{Hospital name} hospital_type{Type of hospital} fit_to_leave{Fit to go home} under_treatment{Still under treatment} threatened{Staff used threats or force} insurance{Health insurance} situation{What is happening} patient_name{Patient's name} user_name{Your name} relation{Your relation to the patient} bill_amount{Bill amount (rupees)} incident_at{When it happened} other{Detail}}",
   "@factLabel": {"placeholders": {"field": {"type": "String"}}},
   "factValue": "{value, select, private{Private} government{Government} charitable{Charitable trust} unknown{I don't know} yes{Yes} no{No} none{No insurance} employer{Through work} government_scheme{Government scheme} discharge_held{Held over a bill} emergency_refused{Emergency care refused} records_refused{Records refused} overcharging{Overcharged} MH{Maharashtra} other_state{Another state} other{Something else}}",
