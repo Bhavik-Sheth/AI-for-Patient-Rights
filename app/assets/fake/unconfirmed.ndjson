@@ -1,6 +1,6 @@
 {"type":"status","stage":"understanding"}
 {"type":"status","stage":"searching"}
-{"type":"step","step":{"id":"s1","at":"2026-12-31T10:00:02+05:30","tool":"search_sources","summary":"Searched the sample sources","ok":true}}
+{"type":"step","step":{"id":"s1","at":"2026-12-31T10:00:02+05:30","tool":"search_sources","summary":"Searched the sample sources","ok":true},"hi_fields":{"summary":"नमूना स्रोतों में खोजा"}}
 {"type":"unconfirmed","topic":{"en":"What the hospital must do in this situation","hi":"इस स्थिति में अस्पताल को क्या करना चाहिए"},"helpline_ids":["emergency","consumer"]}
 {"type":"message","text":{"en":"I could not confirm this from a source, so I will not guess.","hi":"मैं किसी स्रोत से इसकी पुष्टि नहीं कर सका, इसलिए अंदाज़ा नहीं लगाऊँगा।"}}
 {"type":"done","reason":"complete"}

@@ -39,6 +39,31 @@ String reason(List<AgentEvent> events) => (events.last as DoneEvent).reason;
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test('asked in Hindi, the draft and the steps are in Hindi', () async {
+    final events = await FakeAgentApi(delay: Duration.zero)
+        .send(
+          const AgentRequest(
+            language: 'hi',
+            consent: true,
+            message: 'मदद',
+            facts: Facts(filled),
+          ),
+        )
+        .toList();
+    final hindi = RegExp(r'[ऀ-ॿ]');
+    final draft = events.whereType<DraftEvent>().single.draft;
+    for (final part in [draft.to, draft.subject, draft.body]) {
+      expect(part, contains(hindi));
+    }
+    for (final step in events.whereType<StepEvent>()) {
+      expect(step.step.summary, contains(hindi));
+    }
+    // The rule is quoted in the words of the source.
+    final claim = events.whereType<ClaimEvent>().first.claim;
+    expect(claim.quote, isNot(contains(hindi)));
+    expect(draft.body, contains(claim.quote));
+  });
+
   test('the first message gets questions', () async {
     final events = await send();
     expect(asked(events), [

@@ -1,7 +1,7 @@
 {"type":"status","stage":"understanding"}
-{"type":"step","step":{"id":"s1","at":"2026-12-31T10:00:02+05:30","tool":"update_case","summary":"Noted: patient held over an unpaid bill","ok":true}}
+{"type":"step","step":{"id":"s1","at":"2026-12-31T10:00:02+05:30","tool":"update_case","summary":"Noted: patient held over an unpaid bill","ok":true},"hi_fields":{"summary":"नोट किया: बिल बाकी होने पर मरीज़ को रोका गया है"}}
 {"type":"facts","patch":{"situation":"discharge_held"}}
-{"type":"step","step":{"id":"s2","at":"2026-12-31T10:00:02+05:30","tool":"ask_user","summary":"Asked for the facts that change the answer","ok":true}}
+{"type":"step","step":{"id":"s2","at":"2026-12-31T10:00:02+05:30","tool":"ask_user","summary":"Asked for the facts that change the answer","ok":true},"hi_fields":{"summary":"वे बातें पूछीं जिनसे जवाब बदलता है"}}
 {"type":"question","id":"q-state_code","field":"state_code","text":{"en":"Which state is the hospital in?","hi":"अस्पताल किस राज्य में है?"},"options":[{"value":"MH","label":{"en":"Maharashtra","hi":"महाराष्ट्र"}},{"value":"other","label":{"en":"Another state","hi":"कोई और राज्य"}}]}
 {"type":"question","id":"q-hospital_name","field":"hospital_name","text":{"en":"What is the hospital called?","hi":"अस्पताल का नाम क्या है?"},"options":[]}
 {"type":"question","id":"q-hospital_type","field":"hospital_type","text":{"en":"What kind of hospital is it?","hi":"यह किस तरह का अस्पताल है?"},"options":[{"value":"private","label":{"en":"Private","hi":"निजी"}},{"value":"government","label":{"en":"Government","hi":"सरकारी"}},{"value":"charitable","label":{"en":"Charitable trust","hi":"धर्मार्थ ट्रस्ट"}}]}
