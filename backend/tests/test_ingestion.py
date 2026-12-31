@@ -33,14 +33,14 @@ def document(tmp_path, monkeypatch):
 
 
 def embed_returning(monkeypatch, size):
-    async def embed_documents(texts, names=()):
+    async def embed_documents(texts, **kwargs):
         return [[1.0] * size for _ in texts]
 
     monkeypatch.setattr(embedder, "embed_documents", embed_documents)
 
 
 def embed_failing(monkeypatch):
-    async def embed_documents(texts, names=()):
+    async def embed_documents(texts, **kwargs):
         raise embedder_module.EmbeddingError("down")
 
     monkeypatch.setattr(embedder, "embed_documents", embed_documents)
@@ -154,7 +154,7 @@ async def test_personal_details_are_redacted_before_embedding(db, document, monk
 
     await ingest(db, document)
 
-    assert sent[-1] == "title: none | text: [Discharge] Dr <NAME_1> told the family to call <PHONE_1>."
+    assert sent[-1] == "title: none | text: [Discharge] Dr <NAME_1> <NAME_1> told the family to call <PHONE_1>."
     assert (await chunks(db))[-1].chunk_text == f"[Discharge] {written}"
 
 
@@ -177,14 +177,15 @@ async def test_embedding_error_never_logs_the_document(db, document, monkeypatch
 
 # --- chunks that start partway into a title, label or number -------------------
 
-# Words that mark a value, the value and what follows it, and what must never be sent
+# Words that mark a value, the value and what follows it, and the whole value
 CASES = {
-    "title": ("Dr", "Asha Rao saw the patient", ["Asha", "Rao"]),
-    "title with a full stop": ("Mrs.", "Sunita Patil saw the patient", ["Sunita", "Patil"]),
-    "label": ("policy no", "HX4417829 was refused", ["HX4417829"]),
-    "phone": ("call 98765", "43210 was not answered", ["98765", "43210"]),
-    "Devanagari phone": ("call ९८७६५", "४३२१० was not answered", ["९८७६५", "४३२१०"]),
+    "title": ("Dr", "Asha Rao saw the patient", "Asha Rao"),
+    "title with a full stop": ("Mrs.", "Sunita Patil saw the patient", "Sunita Patil"),
+    "label": ("policy no", "HX4417829 was refused", "HX4417829"),
+    "phone": ("call 98765", "43210 was not answered", "98765 43210"),
+    "Devanagari phone": ("call ९८७६५", "४३२१० was not answered", "९८७६५ ४३२१०"),
 }
+PREFIX = "title: none | text: "
 
 
 def long_section(before, rest):
@@ -223,30 +224,71 @@ def test_the_last_window_takes_all_the_rest():
 
 
 @pytest.mark.parametrize("long", [False, True], ids=["short", "long"])
-@pytest.mark.parametrize("before,rest,values", CASES.values(), ids=CASES)
-async def test_no_chunk_sends_a_value_found_on_its_section(db, document, monkeypatch, before, rest, values, long):
+@pytest.mark.parametrize("before,rest,value", CASES.values(), ids=CASES)
+async def test_no_chunk_sends_a_value_found_on_its_section(db, document, monkeypatch, before, rest, value, long):
     written = long_section(before, rest) if long else f"{before} {rest}. The family left."
     windows = HierarchicalChunker()._sliding_window(written)
     if long:
         assert windows[1].startswith(rest)  # cut off from the words that mark the value
     # A summary repeats the value on its own
-    sent = ingesting(monkeypatch, [ParsedSection(heading="Discharge", text=written)], f"Summary: {rest}.")
+    sent = ingesting(monkeypatch, [ParsedSection(heading="Discharge", text=written)], f"Summary: {value}.")
 
     await ingest(db, document)
 
-    assert len(sent) == 2 + len(windows)
-    assert [value for value in values if any(value in text for text in sent)] == []
+    assert [word for word in value.split() if any(word in text for text in sent)] == []
+    # Masked copies are cut into the same windows as the stored text
+    assert [len(t.removeprefix(PREFIX).split()) for t in sent[2:]] == [len(f"[x] {w}".split()) for w in windows]
     stored = [c.chunk_text for c in await chunks(db) if c.chunk_level == 3]
     assert sorted(stored) == sorted(f"[Discharge] {w}" for w in windows)
 
 
-async def test_a_value_is_masked_in_other_sections_and_across_lines(db, document, monkeypatch):
+# --- only the words of a detected occurrence are masked ------------------------
+
+# A section as parsed, and the passage that should be embedded for it
+KEPT_WORDS = {
+    "the next line": (
+        "Signed by Dr. Rao\nThe Hospital shall keep records. The hospital may charge.",
+        "Signed by Dr. <NAME_1> The Hospital shall keep records. The hospital may charge.",
+    ),
+    "years on separate lines": (
+        "Amended in\n2010\n2012\n2018\nunder the Act 2010.",
+        "Amended in 2010 2012 2018 under the Act 2010.",
+    ),
+    "a Marathi word after a name": (
+        "श्री पाटील यांनी अर्ज दिला. अधिकारी यांनी तो पाहिला.",
+        "श्री <NAME_1> <NAME_1> अर्ज दिला. अधिकारी यांनी तो पाहिला.",
+    ),
+    "a title that is also a word": (
+        "Read with the Master Circular. Each circular binds insurers.",
+        "Read with the Master <NAME_1>. Each circular binds insurers.",
+    ),
+    "a designation": (
+        "Issued by Dr. Rao\nJoint Director\nThe Joint Director may inspect.",
+        "Issued by Dr. <NAME_1> Joint Director The Joint Director may inspect.",
+    ),
+}
+
+
+@pytest.mark.parametrize("written,embedded", KEPT_WORDS.values(), ids=KEPT_WORDS)
+async def test_words_outside_a_detected_occurrence_are_kept(db, document, monkeypatch, written, embedded):
+    summary = "The hospital circular says the Joint Director keeps the Act 2010, यांनी."
+    sent = ingesting(monkeypatch, [ParsedSection(heading="Discharge", text=written)], summary)
+
+    await ingest(db, document)
+
+    assert sent == [PREFIX + summary, PREFIX + summary, f"{PREFIX}[Discharge] {embedded}"]
+
+
+async def test_a_whole_value_repeated_without_its_title_is_masked(db, document, monkeypatch):
     sections = [
         ParsedSection(heading="Facts", text="The family wrote to Dr\nAsha Rao."),
-        ParsedSection(heading="Rao", text="Rao did not reply."),
+        ParsedSection(heading="Asha Rao", text="Asha Rao did not reply. Rao Road was closed."),
     ]
     sent = ingesting(monkeypatch, sections, "A summary.")
 
     await ingest(db, document)
 
-    assert not any("Asha" in text or "Rao" in text for text in sent)
+    assert sent[-2:] == [
+        f"{PREFIX}[Facts] The family wrote to Dr <NAME_1> <NAME_1>.",
+        f"{PREFIX}[<NAME_1> <NAME_1>] <NAME_1> <NAME_1> did not reply. Rao Road was closed.",
+    ]

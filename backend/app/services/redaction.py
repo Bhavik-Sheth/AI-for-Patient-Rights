@@ -69,12 +69,12 @@ _PATTERNS = [
     ("ID", re.compile(rf"(?<![A-Za-z0-9_])(?P<v>\d{{4}}{_GAP}\d{{4}}{_GAP}\d{{4}}){_END}")),
     # Names that follow a title
     ("NAME", re.compile(
-        r"\b(?i:mr|mrs|ms|miss|master|dr|smt|shri|sri|shrimati|kum|kumari)(?:\.[ \t]*|[ \t]+)"
+        r"\b(?i:mr|mrs|ms|miss|master|dr|smt|shri|sri|shrimati|kum|kumari)(?:\.\s*|\s+)"
         rf"(?P<v>{_LATIN_WORD}(?:(?:[ \t]+|(?<=\.)){_LATIN_WORD}){{0,3}})"
     )),
     # "सौ" and "कु" need their dot: "सौ" alone means a hundred
     ("NAME", re.compile(
-        rf"(?<![{_DEVANAGARI}])(?:(?:श्रीमती|श्री|डॉ)(?:\.[ \t]*|[ \t]+)|(?:सौ|कु)\.[ \t]*)"
+        rf"(?<![{_DEVANAGARI}])(?:(?:श्रीमती|श्री|डॉ)(?:\.\s*|\s+)|(?:सौ|कु)\.\s*)"
         rf"(?P<v>{_DEVANAGARI_WORD}(?:[ \t]+{_DEVANAGARI_WORD})?)"
     )),
 ]
@@ -84,16 +84,19 @@ _PLACEHOLDER = re.compile(r"<(?:PHONE|EMAIL|ID|NAME)_\d+>")
 _PARTIAL_PLACEHOLDER = re.compile(r"<[A-Z]*_?\d*\Z")
 
 
-def redact(texts: Sequence[str], names: Sequence[str] = ()) -> tuple[list[str], dict[str, str]]:
+def redact(
+    texts: Sequence[str], names: Sequence[str] = (), *, split_names: bool = True
+) -> tuple[list[str], dict[str, str]]:
     """Return the redacted texts and a placeholder -> original mapping shared by all of them."""
-    # Each known name, and each part of it that is long enough to stand alone
+    # Each known name and, with split_names, each part of it that is long enough to stand alone
     known = []
     for name in names:
         # Matching runs on ASCII digits, so a known number must be written with them too
         parts = name.translate(_DEVANAGARI_DIGITS).split()
         if parts:
             known.append(r"\s+".join(map(re.escape, parts)))
-        known += [re.escape(part) for part in parts if len(part) >= 3]
+        if split_names:
+            known += [re.escape(part) for part in parts if len(part) >= 3]
     patterns = _PATTERNS + [
         ("NAME", re.compile(rf"(?<!\w)(?P<v>{name}){_END}", re.IGNORECASE))
         for name in known
