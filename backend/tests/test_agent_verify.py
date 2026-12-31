@@ -309,6 +309,26 @@ async def test_a_bad_or_incomplete_reply_confirms_nothing(db, model, reply):
     assert result.ok_texts == set()
 
 
+async def test_null_for_a_verdict_that_does_not_apply_is_accepted(db, model):
+    claim = proposed(await store(db))
+    model.reply = (
+        '{"claims": [{"id": 0, "en": true, "hi": null, "hours": null}],'
+        ' "texts": [{"id": "p1", "uncovered": false, "relies_on": null}]}'
+    )
+
+    result = await run(db, [claim], {"p1": LText(en="Keep a copy.")})
+
+    assert [c.text for c in result.claims] == [LText(en=claim.text.en, hi=None)]
+    assert result.ok_texts == {"p1"}
+
+
+async def test_null_hours_does_not_confirm_a_time_limit(db, model):
+    claim = proposed(await store(db), DEADLINE_QUOTE, kind="deadline", hours=24, en="Answer due in 24 hours.")
+    model.claim_verdicts[0] = {"hours": None}
+
+    assert_rejected(await run(db, [claim]), claim)
+
+
 # --- other texts ---------------------------------------------------------------
 
 async def test_a_plan_step_stating_an_uncited_right_is_not_ok(db, model):

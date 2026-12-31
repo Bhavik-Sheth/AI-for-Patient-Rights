@@ -151,6 +151,22 @@ def test_the_maharashtra_nursing_home_authority_is_only_listed_where_it_applies(
     assert "Local supervising authority" not in who(ladder(facts))
 
 
+def test_a_government_hospital_is_not_sent_to_the_consumer_commission():
+    rungs = ladder(lead(hospital_type="government"))
+
+    assert who(rungs) == ["Hospital grievance cell", "Medical council"]
+    assert rungs[-1].move_up_when.en == "This is the last step on this list"
+
+
+@pytest.mark.parametrize("hospital_type", ["private", "charitable", "unknown", None])
+def test_the_consumer_commission_rung_says_free_services_are_left_out(hospital_type):
+    rung = ladder(lead(hospital_type=hospital_type))[-1]
+
+    assert rung.who.en == "Consumer commission"
+    assert "does not take complaints about services given free of charge" in rung.how.en
+    assert "मुफ़्त" in rung.how.hi
+
+
 def test_rungs_keep_their_ids_when_the_ladder_changes():
     ids = {r.who.en: r.id for r in ladder(lead())}
     later = {r.who.en: r.id for r in ladder(lead(threatened="yes", hospital_type="government"))}
@@ -212,6 +228,26 @@ def test_a_time_typed_in_words_is_kept_as_typed():
     assert "When it happened: last Tuesday night" in draft(lead(incident_at="last Tuesday night"), [], []).body
 
 
+def test_a_patient_not_fit_to_leave_is_not_asked_to_be_let_go_today():
+    facts = lead(fit_to_leave="no")
+
+    result = draft(facts, [claim()], [])
+    card = desk_card(facts, [claim()])
+
+    assert "today" not in result.body
+    assert "Please allow the patient to leave" not in result.body
+    assert "A doctor has said the patient can go home: No" in result.body
+    assert "go home" not in card.title.en
+    assert card.lines[-1].en == "The bill is still owed; we will settle it separately."
+
+
+def test_a_patient_who_may_be_fit_is_still_asked_to_be_let_go():
+    facts = lead(fit_to_leave="yes")
+
+    assert "Please allow the patient to leave today." in draft(facts, [], []).body
+    assert desk_card(facts, [claim()]).title.en == "Please let the patient go home"
+
+
 def test_without_a_claim_the_draft_quotes_no_rule():
     result = draft(lead(), [], [])
 
@@ -255,6 +291,11 @@ def test_a_long_limit_is_named_in_days():
     [action] = timer_actions([claim(kind="deadline", hours=720)])
 
     assert action.label.en == "Start the 30-day timer"
+
+
+@pytest.mark.parametrize("hours", [721, 8760, 17520])
+def test_a_limit_counted_from_an_earlier_event_offers_no_timer(hours):
+    assert timer_actions([claim(kind="deadline", hours=hours)]) == []
 
 
 @pytest.mark.parametrize(

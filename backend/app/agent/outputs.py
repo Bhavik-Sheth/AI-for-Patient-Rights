@@ -39,9 +39,11 @@ def desk_card(facts: Facts, claims: list[Claim]) -> DeskCard | None:
         return None
     situation = facts.situation or "other"
     bill = [_BILL_STILL_OWED] if situation == "discharge_held" else []
+    # No asking to go home while the doctor says the patient is not fit to
+    stays = situation == "discharge_held" and facts.fit_to_leave == "no"
     return DeskCard(
         id=_id("desk_card"),
-        title=_CARD_TITLES[situation],
+        title=_CARD_TITLES["other" if stays else situation],
         lines=[c.text for c in rights] + bill,
         claim_ids=[c.id for c in rights],
         quote=rights[0].quote,
@@ -86,25 +88,33 @@ _MEDICAL_COUNCIL = _rung(
     ("If it is about a doctor's conduct, complain in writing", "अगर बात डॉक्टर के व्यवहार की है, तो लिखित शिकायत करें"),
     ("You also want money back or compensation", "आप पैसे वापस या मुआवज़ा भी चाहते हैं"),
 )
+_LAST_STEP = ("This is the last step on this list", "यह इस सूची का आख़िरी कदम है")
 _CONSUMER_COMMISSION = _rung(
     "consumer_commission",
     ("Consumer commission", "उपभोक्ता आयोग"),
-    ("Take the bills and written replies and ask about filing a complaint",
-     "बिल और लिखित जवाब लेकर जाएँ और शिकायत दर्ज करने के बारे में पूछें"),
-    ("This is the last step on this list", "यह इस सूची का आख़िरी कदम है"),
+    ("Take the bills and written replies and ask about filing a complaint. "
+     "It does not take complaints about services given free of charge",
+     "बिल और लिखित जवाब लेकर जाएँ और शिकायत दर्ज करने के बारे में पूछें। "
+     "यह मुफ़्त दी गई सेवाओं की शिकायत नहीं लेता"),
+    _LAST_STEP,
 )
 
 
 def ladder(facts: Facts) -> list[Rung]:
     """Who to complain to, lowest step first. No time limits: those come only from claims."""
     # The authority is the one for Maharashtra nursing homes, whose Act leaves out government hospitals
-    supervised = facts.state_code in (None, "MH") and facts.hospital_type != "government"
+    government = facts.hospital_type == "government"
+    supervised = facts.state_code in (None, "MH") and not government
+    # Government hospitals are not sent to the consumer commission, so the council is their last step
+    council = _MEDICAL_COUNCIL
+    if government:
+        council = {**council, "move_up_when": LText(en=_LAST_STEP[0], hi=_LAST_STEP[1])}
     rungs = [
         *([_EMERGENCY] if facts.threatened == "yes" else []),
         _HOSPITAL_CELL,
         *([_SUPERVISING_AUTHORITY] if supervised else []),
-        _MEDICAL_COUNCIL,
-        _CONSUMER_COMMISSION,
+        council,
+        *([] if government else [_CONSUMER_COMMISSION]),
     ]
     return [Rung(order=order, **rung) for order, rung in enumerate(rungs, 1)]
 
@@ -139,6 +149,13 @@ _DRAFTS = {
         "Please look into this.",
     ),
 }
+
+
+# Instead of asking to leave today, while the doctor says the patient is not fit to
+_NOT_FIT_REQUEST = (
+    "When the doctor says the patient can go home, please do not hold them back over the bill. "
+    "The bill is still owed and we will settle it separately."
+)
 
 
 def _known(value: str | None) -> str:
@@ -188,6 +205,8 @@ def draft(facts: Facts, claims: list[Claim], timeline: list[TimelineEvent]) -> D
     """A complaint to the hospital. A missing fact is a visible blank, never a guess."""
     situation = facts.situation or "other"
     subject, happened, request = _DRAFTS[situation]
+    if situation == "discharge_held" and facts.fit_to_leave == "no":
+        request = _NOT_FIT_REQUEST
     hospital = _known(facts.hospital_name)
 
     sections = [
@@ -219,6 +238,8 @@ def draft(facts: Facts, claims: list[Claim], timeline: list[TimelineEvent]) -> D
 
 # --- timers
 
+# 30 days. A longer limit runs from some earlier event, so a timer started now would end too late
+_LONGEST_TIMER = 720
 _ASK_START = LText(
     en="When did you make the complaint or request?", hi="आपने शिकायत या अनुरोध कब किया था?"
 )
@@ -229,10 +250,10 @@ _WHEN_IT_ENDS = LText(
 
 
 def timer_actions(claims: list[Claim]) -> list[Action]:
-    """One timer offer for each checked deadline that is counted in hours."""
+    """One timer offer for each checked deadline of 30 days or less."""
     actions = []
     for claim in claims:
-        if claim.kind != "deadline" or not claim.hours:
+        if claim.kind != "deadline" or not claim.hours or claim.hours > _LONGEST_TIMER:
             continue
         hours = claim.hours
         length, unit, unit_hi = (

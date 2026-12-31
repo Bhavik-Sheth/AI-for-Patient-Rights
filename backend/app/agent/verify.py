@@ -63,14 +63,14 @@ class CheckResult:
 class _ClaimVerdict(BaseModel):
     id: StrictInt
     en: StrictBool
-    hi: StrictBool = False
-    hours: StrictBool = False
+    hi: StrictBool | None = False  # null: there was nothing to judge, which confirms nothing
+    hours: StrictBool | None = False
 
 
 class _TextVerdict(BaseModel):
     id: StrictStr
     uncovered: StrictBool
-    relies_on: list[StrictInt]
+    relies_on: list[StrictInt] | None
 
 
 class _Reply(BaseModel):
@@ -135,7 +135,7 @@ async def check(
 
     ok_texts = {
         v.id for v in (reply.texts if reply else [])
-        if not v.uncovered and passed_numbers.issuperset(v.relies_on)
+        if not v.uncovered and passed_numbers.issuperset(v.relies_on or [])
     }
     return CheckResult(list(passed.values()), rejected, ok_texts)
 
