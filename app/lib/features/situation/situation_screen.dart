@@ -249,9 +249,14 @@ class _SituationScreenState extends State<SituationScreen> with UnsentText {
     final label = action.label.of(cases.language);
     switch (action.type) {
       case 'start_timer':
-        // Once it has a timer, the case screen shows it.
-        if (timerHours(action) == null || hasTimer(cases.file, action.id)) {
-          return null;
+        if (timerHours(action) == null) return null;
+        // Once it runs, the way to its countdown takes the button's place.
+        if (hasTimer(cases.file, action.id)) {
+          return _Wide(
+            icon: Icons.timer,
+            label: AppLocalizations.of(context).timersTitle,
+            onPressed: () => context.push('/case'),
+          );
         }
         // Asks when to start from, and records the approval itself.
         return _Wide(

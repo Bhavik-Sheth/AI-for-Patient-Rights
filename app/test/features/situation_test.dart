@@ -764,6 +764,10 @@ void main() {
     expect(cases.file.timers.single.state, 'running');
     expect(cases.file.timeline.single.type, 'approval');
     expect(find.text('Start the 24-hour timer'), findsNothing);
+    await tap(tester, find.text('Timers'));
+    expect(find.text('Stop timer'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
 
     await tap(tester, find.text('How I worked this out'));
     await reveal(
