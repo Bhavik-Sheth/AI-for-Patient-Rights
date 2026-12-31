@@ -30,5 +30,12 @@
   "sourceChecked": "Source: {host}, checked {date}",
   "@sourceChecked": {"placeholders": {"host": {"type": "String"}, "date": {"type": "String"}}},
   "couldNotOpen": "This device could not open it. Dial the number yourself.",
-  "couldNotOpenLink": "This device could not open the link."
+  "couldNotOpenLink": "This device could not open the link.",
+  "deskCardMissing": "This desk card is not saved here.",
+  "readAloud": "Read aloud",
+  "stopReading": "Stop",
+  "sourceSection": "{title}, section {section}",
+  "@sourceSection": {"placeholders": {"title": {"type": "String"}, "section": {"type": "String"}}},
+  "savedDeskCard": "Desk card: {title}",
+  "@savedDeskCard": {"placeholders": {"title": {"type": "String"}}}
 }

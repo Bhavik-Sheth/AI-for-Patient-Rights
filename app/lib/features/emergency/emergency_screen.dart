@@ -1,8 +1,10 @@
 import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../app_scaffold.dart';
+import '../../data/case_controller.dart';
 import '../../l10n/app_localizations.dart';
 import 'helplines.dart';
 
@@ -11,11 +13,27 @@ class EmergencyScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final cases = CaseScope.of(context);
+    final cards = [for (final helpline in helplines) _HelplineCard(helpline)];
     return AppScaffold(
-      title: AppLocalizations.of(context).emergency,
+      title: l10n.emergency,
       body: ListView(
         padding: const EdgeInsets.all(16),
-        children: [for (final helpline in helplines) _HelplineCard(helpline)],
+        children: [
+          // 112 and 108 stay first.
+          ...cards.take(2),
+          for (final card in cases.file.deskCards)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: FilledButton.tonalIcon(
+                icon: const Icon(Icons.badge_outlined),
+                label: Text(l10n.savedDeskCard(card.title.of(cases.language))),
+                onPressed: () => context.push('/desk-card/${card.id}'),
+              ),
+            ),
+          ...cards.skip(2),
+        ],
       ),
     );
   }
