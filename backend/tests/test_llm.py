@@ -17,7 +17,6 @@ from app.services.llm_service import llm_service
 from app.services.query_pipeline import QueryPipeline
 from app.services.retrieval import crag, router
 from app.services.retrieval.coarse_retriever import coarse_retriever
-from app.services.retrieval.reranker import reranker
 from app.services.retrieval.retrieval_service import RetrievalResult, retrieval_service
 from app.services.retrieval.triple_path import ScoredChunk, dense_retriever, sparse_retriever
 from app.services.retrieval.wiki_retriever import WikiEntry, wiki_retriever
@@ -297,7 +296,7 @@ async def test_suggestions_redact_owner_name(db, fake_create):
 
 
 async def test_owner_name_never_leaves_during_retrieval(db, monkeypatch, fake_create):
-    """Real router and CRAG; only the embedder, the stores and the reranker are stubbed."""
+    """Real router, embedder and CRAG; only the model clients and the stores are stubbed."""
     chunk = ScoredChunk(chunk_id="c", chunk_text="law", score=1.0, source_law="a", document_type="statute")
     searched = []
 
@@ -307,12 +306,17 @@ async def test_owner_name_never_leaves_during_retrieval(db, monkeypatch, fake_cr
 
         return stub
 
-    monkeypatch.setattr(embedder, "embed_single", returns([0.0]))
+    embedded = []
+
+    async def create_embedding(*, model, input):
+        embedded.extend(input)
+        return SimpleNamespace(data=[SimpleNamespace(index=0, embedding=[0.0] * 768)])
+
+    monkeypatch.setattr(embedder.client.embeddings, "create", create_embedding)
     monkeypatch.setattr(coarse_retriever, "shortlist", returns([]))
     monkeypatch.setattr(sparse_retriever, "retrieve", returns([chunk]))
     monkeypatch.setattr(dense_retriever, "retrieve_dense", returns([]))
     monkeypatch.setattr(dense_retriever, "retrieve_metadata_filtered", returns([]))
-    monkeypatch.setattr(reranker, "rerank", returns([chunk]))
     monkeypatch.setattr(wiki_retriever, "retrieve", returns([]))
 
     class FakeFirecrawl:
@@ -334,6 +338,7 @@ async def test_owner_name_never_leaves_during_retrieval(db, monkeypatch, fake_cr
 
     assert len(fake_create.calls) == 3  # router, CRAG, answer
     assert "Asha" not in fake_create.sent()
+    assert embedded == ["task: search result | query: <NAME_1> was refused records"]
     assert searched and all("Asha" not in q and "<NAME_1>" in q for q in searched)
 
 
@@ -378,10 +383,6 @@ async def test_query_redacts_name_in_wiki_context(db, monkeypatch, fake_create, 
 
 
 async def test_query_writes_no_wiki_entry(db, monkeypatch, fake_create):
-    async def fake_embed(text):
-        return [0.0] * 1024
-
-    monkeypatch.setattr(embedder, "embed_single", fake_embed)
     await _case_for_asha(db)
     # Two sources and high confidence: everything a wiki write used to need
     chunks = [

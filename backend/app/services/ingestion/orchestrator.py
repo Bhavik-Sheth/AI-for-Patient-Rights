@@ -7,7 +7,8 @@ import hashlib
 import logging
 import asyncio
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
+from app.models.db.chunk import Chunk
 from app.models.db.ingestion_log import IngestionLog
 from app.services.ingestion.parser import DocumentParser
 from app.services.ingestion.chunker import HierarchicalChunker
@@ -15,6 +16,7 @@ from app.services.ingestion.metadata_extractor import metadata_extractor
 from app.services.ingestion.embedder import embedder
 from app.services.ingestion.indexer import indexer
 from app.services.ingestion.graph_builder import graph_builder
+from app.services.redaction import redact
 
 logger = logging.getLogger(__name__)
 
@@ -40,11 +42,13 @@ class IngestionOrchestrator:
         # Compute file hash for idempotency
         file_hash = self._sha256(file_path)
 
-        # Check if already ingested (hash match)
+        # Check if already ingested (hash match). A failed job may be retried
         existing = await db.execute(
-            select(IngestionLog).where(IngestionLog.file_hash == file_hash)
+            select(IngestionLog.job_id).where(
+                IngestionLog.file_hash == file_hash, IngestionLog.status == "complete"
+            )
         )
-        if existing.scalar_one_or_none():
+        if existing.first():
             logger.info(f"File {filename} already ingested (hash match), skipping")
             return job_id
 
@@ -77,13 +81,13 @@ class IngestionOrchestrator:
             # Step 5: Extract metadata for L3 chunks (parallel)
             l3_with_meta = await self._extract_metadata_parallel(hierarchical.l3_chunks)
 
-            # Step 6: Embed all chunks
-            all_texts = (
-                [hierarchical.l1_summary]
-                + [c["summary"] for c in hierarchical.l2_chunks]
-                + [c["text"] for c in l3_with_meta]
-            )
-            embeddings = await embedder.embed_batch(all_texts)
+            # Step 6: Embed all chunks. Passages are cut from masked copies of the sections: a window
+            # can start partway into a value, or just past the title or label that marks it
+            passages = chunker.chunk_document(self._mask_sections(sections), l1_summary, l2_summaries).l3_chunks
+            summaries = [hierarchical.l1_summary] + [c["summary"] for c in hierarchical.l2_chunks]
+            embeddings = await embedder.embed_documents(summaries)
+            # Redacting these again would join values across what were separate lines
+            embeddings += await embedder.embed_documents([p["text"] for p in passages], masked=True)
 
             # Step 7: Build chunk records
             chunks_to_index = []
@@ -97,7 +101,6 @@ class IngestionOrchestrator:
                 "metadata": metadata_extractor.merge_metadata(
                     [c["metadata"] for c in l3_with_meta] or [{}]
                 ) if l3_with_meta else {},
-                "qdrant_point_id": l1_chunk_id,
             })
 
             l2_chunk_ids = []
@@ -115,7 +118,6 @@ class IngestionOrchestrator:
                     "parent_chunk_id": l1_chunk_id,
                     "embedding": emb,
                     "metadata": metadata_extractor.merge_metadata(child_metas) if child_metas else {},
-                    "qdrant_point_id": cid,
                 })
 
             l3_start = 1 + len(hierarchical.l2_chunks)
@@ -130,11 +132,9 @@ class IngestionOrchestrator:
                     "parent_chunk_id": parent,
                     "embedding": emb,
                     "metadata": l3["metadata"],
-                    "qdrant_point_id": cid,
                 })
 
-            # Step 8: Index (dual write PG + Qdrant)
-            await indexer.ensure_collection()
+            # Step 8: Index
             await indexer.index_chunks(db, chunks_to_index, source_doc_id=job_id)
 
             # Step 9: Build legal graph from L2 chunks
@@ -155,6 +155,9 @@ class IngestionOrchestrator:
 
         except Exception as e:
             logger.error(f"[{job_id}] Ingestion failed: {e}", exc_info=True)
+            await db.rollback()  # a failed statement leaves the session unusable
+            # The indexer has committed by now if a later step failed; a retry would add them again
+            await db.execute(delete(Chunk).where(Chunk.source_doc_id == uuid.UUID(job_id)))
             await db.execute(
                 update(IngestionLog)
                 .where(IngestionLog.job_id == uuid.UUID(job_id))
@@ -180,6 +183,22 @@ class IngestionOrchestrator:
                 meta = await metadata_extractor.extract_metadata(chunk["text"])
                 return {**chunk, "metadata": meta}
         return await asyncio.gather(*[bounded(c) for c in l3_chunks])
+
+    @staticmethod
+    def _mask_sections(sections: list[dict]) -> list[dict]:
+        """
+        Copies of the sections with each word of a personal detail replaced by a placeholder,
+        so they chunk into the same windows.
+        """
+        def mask(text: str) -> str:
+            (text,), mapping = redact([text])
+            for placeholder, value in mapping.items():
+                # One per word, keeping the full stops that the chunker splits sentences on
+                words = [placeholder + (word[-1] if word[-1] in ".!?" else "") for word in value.split()]
+                text = text.replace(placeholder, " ".join(words))
+            return text
+
+        return [{"heading": mask(s["heading"] or ""), "text": mask(s["text"])} for s in sections]
 
     @staticmethod
     def _sha256(file_path: str) -> str:

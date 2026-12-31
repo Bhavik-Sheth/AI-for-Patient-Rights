@@ -148,11 +148,11 @@ async def test_router_reply_is_not_logged(db, monkeypatch, caplog):
     async def classify(*args, **kwargs):
         return RouterOutput(query_type="Ravi Kumar", topic_tags=["9876543210"])
 
-    async def stop(*args):
+    async def stop(*args, **kwargs):
         raise RuntimeError("stop after the router")
 
     monkeypatch.setattr(query_router, "classify", classify)
-    monkeypatch.setattr("app.services.retrieval.retrieval_service.embedder.embed_single", stop)
+    monkeypatch.setattr("app.services.retrieval.retrieval_service.embedder.embed_query", stop)
     caplog.set_level(logging.DEBUG)
 
     await retrieval_service.retrieve_full(query="q", state_code="MH", db=db)

@@ -46,6 +46,16 @@ _NOT_A_QUANTITY_WITH_UNIT = (
     rf"(?!{_QUANTITY}[ \t]*(?:{_UNITS})(?![ \t.:]*\d))"
 )
 
+_TITLE = r"(?i:mr|mrs|ms|miss|master|dr|smt|shri|sri|shrimati|kum|kumari)"
+_DEVANAGARI_TITLE = r"(?:श्रीमती|श्री|डॉ|सौ|कु)"
+_LINE_BREAK = r"[ \t]*\r?\n[ \t]*"
+
+
+def _second_title(title: str) -> str:
+    """The bracketed title in "Dr. (Mrs.) Sunita Patil"."""
+    return rf"\.?[ \t]*\({title}\.?\)"
+
+
 # Each pattern's "v" group is the span that gets replaced.
 _PATTERNS = [
     ("EMAIL", re.compile(r"(?P<v>[\w.+-]+@[\w-]+(?:\.[\w-]+)+)", re.ASCII)),
@@ -75,15 +85,20 @@ _PATTERNS = [
     )),
     # Aadhaar
     ("ID", re.compile(rf"(?<![A-Za-z0-9_])(?P<v>\d{{4}}{_GAP}\d{{4}}{_GAP}\d{{4}}){_END}")),
-    # Names that follow a title
-    ("NAME", re.compile(
-        r"\b(?i:mr|mrs|ms|miss|master|dr|smt|shri|sri|shrimati|kum|kumari)(?:\.[ \t]*|[ \t]+)"
-        rf"(?P<v>{_LATIN_WORD}(?:(?:[ \t]+|(?<=\.)){_LATIN_WORD}){{0,3}})"
+    # Names that follow a title, on the same line or the next. These are lookaheads so that every
+    # title is tried, even one inside another match: "Dr. Mrs. Sunita Patil", "MS\nDr. Anil Sharma"
+    *(("NAME", re.compile(
+        rf"(?=\b{_TITLE}{gap}(?P<v>{_LATIN_WORD}(?:(?:[ \t]+|(?<=\.)){_LATIN_WORD}){{0,3}}))"
+    )) for gap in (
+        rf"(?:(?:\.|{_second_title(_TITLE)})[ \t]*|[ \t]+)",
+        rf"(?:\.|{_second_title(_TITLE)})?{_LINE_BREAK}",
     )),
     # "सौ" and "कु" need their dot: "सौ" alone means a hundred
-    ("NAME", re.compile(
-        rf"(?<![{_DEVANAGARI}])(?:(?:श्रीमती|श्री|डॉ)(?:\.[ \t]*|[ \t]+)|(?:सौ|कु)\.[ \t]*)"
-        rf"(?P<v>{_DEVANAGARI_WORD}(?:[ \t]+{_DEVANAGARI_WORD})?)"
+    *(("NAME", re.compile(
+        rf"(?=(?<![{_DEVANAGARI}]){title}(?P<v>{_DEVANAGARI_WORD}(?:[ \t]+{_DEVANAGARI_WORD})?))"
+    )) for title in (
+        rf"(?:{_DEVANAGARI_TITLE}(?:\.|{_second_title(_DEVANAGARI_TITLE)})[ \t]*|(?:श्रीमती|श्री|डॉ)[ \t]+)",
+        rf"(?:{_DEVANAGARI_TITLE}(?:\.|{_second_title(_DEVANAGARI_TITLE)})|(?:श्रीमती|श्री|डॉ)){_LINE_BREAK}",
     )),
 ]
 
@@ -112,6 +127,8 @@ def redact(texts: Sequence[str], names: Sequence[str] = ()) -> tuple[list[str], 
     for text in texts:
         # Same length as the original, so match positions carry over
         normalized = text.translate(_DEVANAGARI_DIGITS)
+        # Non-breaking and thin spaces count as ordinary ones
+        normalized = re.sub(r"[^\S\r\n]", " ", normalized)
         spans = [
             (*match.span("v"), kind)
             for kind, pattern in patterns

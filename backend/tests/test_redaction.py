@@ -131,6 +131,48 @@ def test_devanagari_titled_names(text, expected):
     _check(text, expected)
 
 
+@pytest.mark.parametrize("text,names", [
+    ("Dr\nAsha Rao came", ["Asha Rao"]),
+    ("Dr.\r\nAsha Rao came", ["Asha Rao"]),
+    ("डॉ.\nमेहता", ["मेहता"]),
+    # The line above ends in a word that is also a title
+    ("MS\nDr. Anil Sharma", ["Anil Sharma"]),
+    ("MS\nMr. Ramesh Patil", ["Ramesh Patil"]),
+    ("MS\nDr\nAnil Sharma", ["Anil Sharma"]),
+    ("श्री\nश्री रमेश पाटील", ["रमेश पाटील"]),
+    # Two titles
+    ("Dr. Mrs. Sunita Patil came", ["Sunita Patil"]),
+    ("Dr. (Mrs.) Sunita Patil came", ["Sunita Patil"]),
+    ("Dr.(Smt)Sunita Patil came", ["Sunita Patil"]),
+    ("Dr (Mrs.)\nSunita Patil came", ["Sunita Patil"]),
+    ("डॉ. (श्रीमती) सुनीता पाटील", ["सुनीता पाटील"]),
+    ("Dr. Anil Sharma Dr. A. K. Rao", ["Anil Sharma", "A. K. Rao"]),
+])
+def test_names_after_a_line_break_or_two_titles(text, names):
+    (out,), mapping = redact([text])
+    assert [word for name in names for word in name.split() if word in out] == []
+    assert restore(out, mapping) == text
+
+
+@pytest.mark.parametrize("space", ["\xa0", "\u2009"])
+@pytest.mark.parametrize("text,expected", [
+    ("Seen by Dr.~Asha Rao today.", "Seen by Dr.~<NAME_1> today."),
+    ("Mrs. Sunita~Patil", "Mrs. <NAME_1>"),
+    ("Mrs.~Sunita~Patil", "Mrs.~<NAME_1>"),
+    ("श्री~रमेश~पाटील", "श्री~<NAME_1>"),
+])
+def test_unusual_spaces_in_titled_names(text, expected, space):
+    _check(text.replace("~", space), expected.replace("~", space))
+
+
+@pytest.mark.parametrize("keep", [
+    "Signed by the Dr.\n\nThe Hospital shall", "डॉ.\n\nरुग्णालय",
+    "Medical Superintendent (MS) The Hospital", "(Seen by the Dr.) The Hospital",
+])
+def test_title_far_from_the_next_words(keep):
+    _check(keep, keep)
+
+
 @pytest.mark.parametrize("keep", ["Room 75000\n80000", "Bills:\n5000\n6000\n7000"])
 def test_numbers_are_not_joined_across_lines(keep):
     _check(keep, keep)
