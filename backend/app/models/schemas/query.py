@@ -1,14 +1,15 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from typing import Optional, List, Dict, Any
 from datetime import datetime
 
 class UserContext(BaseModel):
-    hospital_type: Optional[str] = None
-    incident_date: Optional[str] = None
+    hospital_type: Optional[str] = Field(None, max_length=200)
+    incident_date: Optional[str] = Field(None, max_length=200)
 
 class QueryRequest(BaseModel):
-    query: str
-    state_code: str
+    # Redaction time grows with length, and it blocks the event loop
+    query: str = Field(max_length=4000)
+    state_code: str = Field(max_length=50)
     case_id: Optional[str] = None
     session_id: Optional[str] = None
     user_context: Optional[UserContext] = None
