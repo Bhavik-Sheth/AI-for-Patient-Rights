@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/fake_server.dart';
 import '../data/sync_service_test.dart' show guestCase;
+import 'fake_case_store.dart';
 
 /// Makes the store keep everything in memory, which works in a widget test.
 class BrokenKeys extends Fake implements FlutterSecureStorage {}
@@ -74,7 +75,12 @@ void main() {
   });
 
   testWidgets('with no account at all it says the same', (tester) async {
-    await tester.pumpWidget(const ArogyaApp(initialLocation: '/account'));
+    await tester.pumpWidget(
+      CaseScope(
+        controller: CaseController(FakeAgentApi(), FakeCaseStore()),
+        child: const ArogyaApp(initialLocation: '/account'),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(find.textContaining(notSetUp), findsOneWidget);
   });

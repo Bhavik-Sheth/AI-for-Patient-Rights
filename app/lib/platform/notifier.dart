@@ -8,7 +8,14 @@ abstract class Notifier {
   Future<bool> requestPermission();
 
   /// Shows a notice at [due]. The same [id] replaces the earlier one.
-  Future<void> schedule(String id, DateTime due, String title, String body);
+  /// [channel] is the name the phone's settings give these notices.
+  Future<void> schedule(
+    String id,
+    DateTime due,
+    String title,
+    String body, {
+    required String channel,
+  });
   Future<void> cancel(String id);
 }
 

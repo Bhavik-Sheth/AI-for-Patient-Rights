@@ -22,6 +22,7 @@ class CaseController extends ChangeNotifier {
   }) : _file = store.current() ?? _emptyCase();
 
   static const _consentKey = 'consent';
+  static const _languageKey = 'language';
 
   final AgentApi _api;
   final CaseStore store;
@@ -29,8 +30,13 @@ class CaseController extends ChangeNotifier {
   /// A turn that sends nothing for this long is given up as cut off.
   final Duration idleTimeout;
 
-  /// `en` or `hi`, sent with each turn.
-  String language = 'en';
+  /// `en` or `hi`, sent with each turn. Remembered on the device.
+  String get language => store.getSetting(_languageKey) == 'hi' ? 'hi' : 'en';
+
+  set language(String value) {
+    _keep(store.setSetting(_languageKey, value));
+    notifyListeners();
+  }
 
   CaseFile _file;
   StreamSubscription<AgentEvent>? _turn;
@@ -161,6 +167,7 @@ class CaseController extends ChangeNotifier {
   /// Removes everything saved. False if the saved files could not be reached.
   Future<bool> clear() async {
     cancel();
+    final chosen = language;
     try {
       await store.clear();
       return true;
@@ -168,7 +175,8 @@ class CaseController extends ChangeNotifier {
       return false;
     } finally {
       _reset();
-      notifyListeners();
+      // Not part of the case, so it stays.
+      language = chosen;
     }
   }
 

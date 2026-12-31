@@ -17,8 +17,9 @@ class FakeNotifier implements Notifier {
     String id,
     DateTime due,
     String title,
-    String body,
-  ) async => scheduled[id] = (due, title, body);
+    String body, {
+    required String channel,
+  }) async => scheduled[id] = (due, title, body);
 
   @override
   Future<void> cancel(String id) async {

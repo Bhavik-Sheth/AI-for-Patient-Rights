@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'data/case_controller.dart';
 import 'l10n/app_localizations.dart';
 import 'router.dart';
 import 'theme.dart';
@@ -30,6 +31,7 @@ class _ArogyaAppState extends State<ArogyaApp> {
       onGenerateTitle: (context) => AppLocalizations.of(context).appName,
       theme: appTheme,
       routerConfig: _router,
+      locale: Locale(CaseScope.of(context).language),
       localizationsDelegates: const [
         AppLocalizations.delegate,
         ...GlobalMaterialLocalizations.delegates,

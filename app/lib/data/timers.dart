@@ -97,13 +97,18 @@ void runOutTimers(CaseController cases) {
   );
 }
 
+/// Gives the waiting notices again, in the language now chosen.
+void rescheduleTimers(CaseController cases) {
+  for (final timer in cases.file.timers) {
+    if (timer.state == 'running') _schedule(cases, timer);
+  }
+}
+
 /// Call when the app opens: passed timers run out, the others get their notice
 /// back, and they are watched until the returned function is called.
 void Function() watchTimers(CaseController cases) {
   runOutTimers(cases);
-  for (final timer in cases.file.timers) {
-    if (timer.state == 'running') _schedule(cases, timer);
-  }
+  rescheduleTimers(cases);
   final watch = Timer.periodic(
     const Duration(seconds: 1),
     (_) => runOutTimers(cases),
@@ -111,12 +116,16 @@ void Function() watchTimers(CaseController cases) {
   return watch.cancel;
 }
 
-void _schedule(CaseController cases, CaseTimer timer) => notifier.schedule(
-  timer.id,
-  timer.dueAt,
-  _strings(cases.language).timerUpTitle,
-  timer.text.of(cases.language),
-);
+void _schedule(CaseController cases, CaseTimer timer) {
+  final l10n = _strings(cases.language);
+  notifier.schedule(
+    timer.id,
+    timer.dueAt,
+    l10n.timerUpTitle,
+    timer.text.of(cases.language),
+    channel: l10n.timerChannel,
+  );
+}
 
 AppLocalizations _strings(String language) {
   final locale = Locale(language);

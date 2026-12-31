@@ -2,6 +2,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app_scaffold.dart';
+import '../../data/case_controller.dart';
+import '../../data/timers.dart';
 import '../../l10n/app_localizations.dart';
 
 class HomeScreen extends StatelessWidget {
@@ -11,12 +13,28 @@ class HomeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
+    final cases = CaseScope.of(context);
+    final hindi = cases.language == 'hi';
     return AppScaffold(
       title: l10n.appName,
       tab: 0,
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: OutlinedButton.icon(
+              key: const Key('language-switch'),
+              icon: const Icon(Icons.translate),
+              // Each language is named in its own script.
+              label: Text(hindi ? l10n.languageEnglish : l10n.languageHindi),
+              onPressed: () {
+                cases.language = hindi ? 'en' : 'hi';
+                rescheduleTimers(cases);
+              },
+            ),
+          ),
+          const SizedBox(height: 8),
           FilledButton(
             style: FilledButton.styleFrom(
               backgroundColor: theme.colorScheme.primaryContainer,

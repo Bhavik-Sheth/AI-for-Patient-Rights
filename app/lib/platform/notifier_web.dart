@@ -27,8 +27,9 @@ class _WebNotifier implements Notifier {
     String id,
     DateTime due,
     String title,
-    String body,
-  ) async {
+    String body, {
+    required String channel,
+  }) async {
     await cancel(id);
     _waiting[id] = LongTimer(due, () {
       _waiting.remove(id);

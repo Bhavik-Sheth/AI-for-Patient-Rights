@@ -40,17 +40,18 @@ class _LocalNotifier implements Notifier {
     String id,
     DateTime due,
     String title,
-    String body,
-  ) async {
+    String body, {
+    required String channel,
+  }) async {
     Future<void> at(AndroidScheduleMode mode) => _plugin.zonedSchedule(
       id: _number(id),
       title: title,
       body: body,
       scheduledDate: tz.TZDateTime.from(due, tz.UTC),
-      notificationDetails: const NotificationDetails(
+      notificationDetails: NotificationDetails(
         android: AndroidNotificationDetails(
           'timers',
-          'Timers',
+          channel,
           importance: Importance.max,
           priority: Priority.high,
         ),
