@@ -127,7 +127,8 @@ void main() {
     expect(cases.failure, failed(AgentFailureKind.cutOff));
     expect(cases.busy, isFalse);
     expect(cases.stage, isNull);
-    expect(cases.unsent, isNull);
+    // The answer never finished, so it can be asked again.
+    expect(cases.unsent, typed);
 
     final saved = await reopened();
     expect(saved!.claims.single.id, 'c1');
@@ -205,6 +206,25 @@ void main() {
     expect(api.requests, hasLength(1));
     expect(cases.file.facts.city, isNull);
     expect(cases.unsent, typed);
+  });
+
+  test('the typed text is kept until it is answered', () async {
+    final sent = cases.send(typed);
+    await api.add({'type': 'error', 'code': 'model_unavailable'});
+    await api.done('error');
+    await sent;
+    expect(cases.unsent, typed);
+
+    // A turn without a message does not answer it.
+    unawaited(cases.answer({'city': 'Pune'}));
+    await api.done();
+    expect(cases.unsent, typed);
+
+    unawaited(cases.send(typed));
+    await api.add(messageLine);
+    expect(cases.unsent, typed);
+    await api.done();
+    expect(cases.unsent, isNull);
   });
 
   test('an empty message is not sent', () async {
