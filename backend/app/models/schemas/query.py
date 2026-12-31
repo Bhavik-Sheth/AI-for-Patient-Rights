@@ -22,7 +22,7 @@ class EnforcementStepSchema(BaseModel):
     step_order: int
     action: str
     authority: str
-    deadline_days: int
+    deadline_days: int | None = None
     template_id: Optional[str] = None
 
 class QueryResponse(BaseModel):

@@ -165,7 +165,7 @@ class DraftService:
         if template and "Council" in template.authority_name:
             filing_inst = "Submit by registered post to the State Medical Council. Attach supporting documents."
         elif template and "Consumer" in template.authority_name:
-            filing_inst = "File online at edaakhil.nic.in or submit by registered post to the District Consumer Forum."
+            filing_inst = "Submit by registered post to the District Consumer Forum."
             
         return ComplaintDraftDetail(
             draft_id=draft.draft_id,

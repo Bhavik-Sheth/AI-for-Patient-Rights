@@ -22,7 +22,7 @@ class EnforcementStepSchema(BaseModel):
     step_order: int
     action_description: str
     authority: AuthoritySchema
-    deadline_days: int
+    deadline_days: int | None  # None: no legal time limit
     deadline_date: Optional[str] = None
     days_remaining: Optional[int] = None
     is_overdue: bool = False
@@ -36,7 +36,7 @@ class EnforcementPathwayResponse(BaseModel):
     pathway_id: str
     pathway_name: str
     grievance_type: str
-    estimated_resolution_days: int
+    estimated_resolution_days: int | None
     current_step_order: Optional[int] = None
     steps: List[EnforcementStepSchema]
 

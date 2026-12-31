@@ -62,7 +62,7 @@ class EnforcementService:
 
     @staticmethod
     def compute_deadline_fields(step: EnforcementStep, progress: UserEnforcementProgress) -> dict:
-        if not progress.step_activated_at:
+        if not progress.step_activated_at or step.deadline_days is None:
             return {
                 "deadline_date": None,
                 "days_remaining": None,
@@ -112,7 +112,8 @@ class EnforcementService:
 
         steps_schema = []
         current_step_order = None
-        estimated_days = sum([p.step.deadline_days for p in progress_rows])
+        limits = [p.step.deadline_days for p in progress_rows if p.step.deadline_days is not None]
+        estimated_days = sum(limits) if limits else None
 
         for progress in progress_rows:
             step = progress.step
