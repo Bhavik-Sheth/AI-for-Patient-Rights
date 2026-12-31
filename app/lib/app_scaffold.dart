@@ -42,7 +42,8 @@ class AppScaffold extends StatelessWidget {
                 onPressed: () => router.go('/'),
               )
             : null,
-        title: Text(title),
+        // A long title shrinks beside the Emergency button; it is never cut.
+        title: FittedBox(fit: BoxFit.scaleDown, child: Text(title)),
         actions: [
           // Sign-in is offered from the Case tab only.
           if (tab == 1)

@@ -5,6 +5,7 @@ import 'package:arogyaone/features/emergency/emergency_screen.dart';
 import 'package:arogyaone/features/emergency/helplines.dart';
 import 'package:arogyaone/features/intake/intake_screen.dart';
 import 'package:arogyaone/features/situation/situation_screen.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -72,6 +73,15 @@ Future<void> scrollTo(WidgetTester tester, Finder finder) async {
 final emergencyButton = find.byKey(const Key('emergency-button'));
 
 void main() {
+  testWidgets('a long screen title is not cut off', (tester) async {
+    usePhone(tester);
+    await pumpApp(tester, '/ladder');
+    final title = tester.renderObject<RenderParagraph>(
+      find.text('Where to complain'),
+    );
+    expect(title.didExceedMaxLines, isFalse);
+  });
+
   late FakeLauncher launcher;
 
   setUp(() => UrlLauncherPlatform.instance = launcher = FakeLauncher());
