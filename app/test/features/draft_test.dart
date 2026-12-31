@@ -446,7 +446,7 @@ void main() {
     ]);
     await show(tester, '/ladder');
     expect(launcher.launched, isEmpty);
-    expect(find.text('Number checked 2026-12-31'), findsOneWidget);
+    expect(find.text('Number checked Dec 31, 2026'), findsOneWidget);
     expect(find.textContaining('000 222'), findsNothing);
     expect(find.text('No verified number on file.'), findsOneWidget);
 

@@ -203,5 +203,13 @@
   "@openHost": {"placeholders": {"host": {"type": "String"}}},
   "speak": "Speak",
   "stopListening": "Stop listening",
-  "voiceFailed": "Could not hear you. You can type instead."
+  "voiceFailed": "Could not hear you. You can type instead.",
+  "languageEnglish": "English",
+  "languageHindi": "हिन्दी",
+  "timerChannel": "Timers",
+  "complaintFileName": "complaint.txt",
+  "helplineName": "{id, select, emergency{Emergency} ambulance{Ambulance} charity_beds{Charity hospital help desk} pmjay{Ayushman Bharat PM-JAY} consumer{National Consumer Helpline} insurance{Bima Bharosa (IRDAI)} other{Helpline}}",
+  "@helplineName": {"placeholders": {"id": {"type": "String"}}},
+  "helplineNote": "{id, select, emergency{Police, fire and medical emergencies} ambulance{Calls an ambulance} charity_beds{Maharashtra: beds at charity hospitals} pmjay{Call centre for the PM-JAY health scheme} consumer{Consumer complaints} insurance{Insurance complaints} other{Help}}",
+  "@helplineNote": {"placeholders": {"id": {"type": "String"}}}
 }

@@ -152,9 +152,10 @@ class _EditorState extends State<_Editor> {
   }
 
   Future<void> _download(String text) async {
-    final failed = AppLocalizations.of(context).couldNotSave;
+    final l10n = AppLocalizations.of(context);
+    final failed = l10n.couldNotSave;
     try {
-      await textExport.download('complaint.txt', text);
+      await textExport.download(l10n.complaintFileName, text);
     } catch (_) {
       _say(failed);
     }

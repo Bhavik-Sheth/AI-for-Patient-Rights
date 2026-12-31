@@ -8,6 +8,7 @@ import '../../data/case_controller.dart';
 import '../../data/models.dart';
 import '../../l10n/app_localizations.dart';
 import '../../placeholder_body.dart';
+import '../case/day_and_time.dart';
 
 /// Where to complain, lowest step first.
 class LadderScreen extends StatelessWidget {
@@ -109,7 +110,7 @@ class _RungCard extends StatelessWidget {
                 },
               ),
               Text(
-                l10n.numberChecked(checkedOn!),
+                l10n.numberChecked(checkedDate(context, checkedOn!)),
                 style: theme.textTheme.bodySmall,
               ),
             ],

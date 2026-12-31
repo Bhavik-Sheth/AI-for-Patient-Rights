@@ -104,15 +104,12 @@ class HelplineTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final number = helpline.number;
+    final name = l10n.helplineName(helpline.id);
     return ListTile(
       contentPadding: EdgeInsets.zero,
       leading: Icon(number == null ? Icons.open_in_new : Icons.call),
-      title: Text(
-        number == null
-            ? helpline.name
-            : l10n.helplineNumber(helpline.name, number),
-      ),
-      subtitle: Text(helpline.note),
+      title: Text(number == null ? name : l10n.helplineNumber(name, number)),
+      subtitle: Text(l10n.helplineNote(helpline.id)),
       onTap: () => openUri(
         context,
         number == null ? Uri.parse(helpline.sourceUrl) : telUri(number),

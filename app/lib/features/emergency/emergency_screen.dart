@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../app_scaffold.dart';
 import '../../data/case_controller.dart';
 import '../../l10n/app_localizations.dart';
+import '../case/day_and_time.dart';
 import 'helplines.dart';
 
 class EmergencyScreen extends StatelessWidget {
@@ -70,7 +71,10 @@ class _HelplineCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(helpline.name, style: theme.textTheme.titleMedium),
+            Text(
+              l10n.helplineName(helpline.id),
+              style: theme.textTheme.titleMedium,
+            ),
             if (number != null)
               InkWell(
                 onTap: call,
@@ -85,7 +89,7 @@ class _HelplineCard extends StatelessWidget {
                   ),
                 ),
               ),
-            Text(helpline.note),
+            Text(l10n.helplineNote(helpline.id)),
             const SizedBox(height: 12),
             if (number != null) ...[
               FilledButton.icon(
@@ -118,7 +122,12 @@ class _HelplineCard extends StatelessWidget {
                 textStyle: theme.textTheme.bodySmall,
               ),
               onPressed: () => _open(context, source, l10n.couldNotOpenLink),
-              child: Text(l10n.sourceChecked(source.host, helpline.checkedOn)),
+              child: Text(
+                l10n.sourceChecked(
+                  source.host,
+                  checkedDate(context, helpline.checkedOn),
+                ),
+              ),
             ),
           ],
         ),

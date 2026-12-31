@@ -96,7 +96,7 @@ class _OfferCard extends StatelessWidget {
             child: Text(
               l10n.sourceChecked(
                 url?.host ?? claim.source.url,
-                claim.source.checkedOn,
+                checkedDate(context, claim.source.checkedOn),
               ),
             ),
           ),

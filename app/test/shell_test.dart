@@ -168,7 +168,7 @@ void main() {
     for (final helpline in helplines) {
       final source = find.text(
         'Source: ${Uri.parse(helpline.sourceUrl).host}, '
-        'checked ${helpline.checkedOn}',
+        'checked Dec 31, 2026',
       );
       await scrollTo(tester, source);
       expect(source, findsOneWidget);

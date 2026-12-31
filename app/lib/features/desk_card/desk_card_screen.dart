@@ -7,6 +7,7 @@ import '../../data/models.dart';
 import '../../l10n/app_localizations.dart';
 import '../../placeholder_body.dart';
 import '../../platform/read_aloud.dart';
+import '../case/day_and_time.dart';
 
 /// The card to hold up at the desk. It needs nothing but the saved case.
 class DeskCardScreen extends StatelessWidget {
@@ -133,7 +134,11 @@ class _CardViewState extends State<_CardView> {
                       style: buttons,
                       icon: const Icon(Icons.translate),
                       // Each language is named in its own script.
-                      label: Text(_language == 'hi' ? 'English' : 'हिन्दी'),
+                      label: Text(
+                        _language == 'hi'
+                            ? l10n.languageEnglish
+                            : l10n.languageHindi,
+                      ),
                       onPressed: _switchLanguage,
                     ),
                   if (_canSpeak)
@@ -294,11 +299,16 @@ class _Proof extends StatelessWidget {
               alignment: AlignmentDirectional.centerStart,
               padding: EdgeInsets.zero,
               foregroundColor: Colors.black,
-              textStyle: const TextStyle(decoration: TextDecoration.underline),
+              // Built on the theme's style, which has the Devanagari font.
+              textStyle: Theme.of(context).textTheme.labelLarge
+                  ?.copyWith(decoration: TextDecoration.underline),
             ),
             onPressed: open,
             child: Text(
-              l10n.sourceChecked(url?.host ?? source.url, source.checkedOn),
+              l10n.sourceChecked(
+                url?.host ?? source.url,
+                checkedDate(context, source.checkedOn),
+              ),
             ),
           ),
         ],

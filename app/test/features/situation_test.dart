@@ -195,7 +195,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Sample source, section 1'), findsOneWidget);
-    expect(find.text('Checked 2026-12-31'), findsOneWidget);
+    expect(find.text('Checked Dec 31, 2026'), findsOneWidget);
     await tap(tester, find.text('https://example.org/sample-source'));
     expect(launcher.launched, ['https://example.org/sample-source']);
   });

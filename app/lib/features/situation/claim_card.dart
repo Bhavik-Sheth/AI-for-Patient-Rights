@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/models.dart';
 import '../../l10n/app_localizations.dart';
+import '../case/day_and_time.dart';
 import '../intake/turn_widgets.dart';
 
 /// A checked statement with the words it comes from and where to check them.
@@ -55,7 +56,7 @@ class ClaimCard extends StatelessWidget {
               child: Text(source.url),
             ),
             Text(
-              l10n.checkedOn(source.checkedOn),
+              l10n.checkedOn(checkedDate(context, source.checkedOn)),
               style: theme.textTheme.bodySmall,
             ),
           ],

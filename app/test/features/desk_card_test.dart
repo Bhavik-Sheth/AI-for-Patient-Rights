@@ -125,7 +125,7 @@ void main() {
     expect(find.text('“$quote”').hitTestable(), findsOneWidget);
     expect(find.text('Sample source, section 1').hitTestable(), findsOneWidget);
     expect(
-      find.text('Source: example.org, checked 2026-12-31').hitTestable(),
+      find.text('Source: example.org, checked Dec 31, 2026').hitTestable(),
       findsOneWidget,
     );
   });
