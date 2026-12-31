@@ -92,7 +92,7 @@ async def test_export_without_weasyprint_is_an_error(client, auth, db, case_of_a
     assert await db.scalar(select(func.count()).select_from(PdfExport)) == 0
 
 
-async def test_export_with_draft_ids_includes_only_this_cases_drafts(
+async def test_export_with_draft_ids_includes_only_this_cases_live_drafts(
     client, auth, db, case_of_a, stored, rendered
 ):
     r = await client.post("/api/v1/cases", json={"name": "B's case"}, headers=auth("user-b"))
@@ -106,10 +106,13 @@ async def test_export_with_draft_ids_includes_only_this_cases_drafts(
     await db.flush()
     mine = ComplaintDraft(case_id=case_of_a, template_id=template.template_id, rendered_letter="mine")
     theirs = ComplaintDraft(case_id=r.json()["case_id"], template_id=template.template_id, rendered_letter="theirs")
-    db.add_all([mine, theirs])
+    gone = ComplaintDraft(
+        case_id=case_of_a, template_id=template.template_id, rendered_letter="gone", deleted=True
+    )
+    db.add_all([mine, theirs, gone])
     await db.commit()
 
-    body = {"include": {"complaint_drafts": [mine.draft_id, theirs.draft_id]}}
+    body = {"include": {"complaint_drafts": [mine.draft_id, theirs.draft_id, gone.draft_id]}}
     r = await client.post(f"/api/v1/cases/{case_of_a}/export", json=body, headers=auth("user-a"))
 
     assert r.status_code == 200

@@ -1,3 +1,5 @@
+import time
+
 import pytest
 
 from app.services.redaction import redact, restore, restore_stream
@@ -86,6 +88,13 @@ def test_known_name_with_attached_suffix():
     ("पॉलिसी: MH88231 दिनांक 01-04-2026", "पॉलिसी: <ID_1> दिनांक 01-04-2026"),
     ("क्लेम: 445566 दिनांक", "क्लेम: <ID_1> दिनांक"),
     ("Policy: 2026-27/123456", "Policy: <ID_1>"),
+    # A unit or currency word after an ID starts the next fact, it does not make the ID a quantity
+    ("Claim: P/123456/01/2026 Rs 50000", "Claim: <ID_1> Rs 50000"),
+    ("Claim: P/123456/01/2026 Rs. 50,000", "Claim: <ID_1> Rs. 50,000"),
+    ("Claim: 445566789 Days: 5", "Claim: <ID_1> Days: 5"),
+    ("Claim: 445566789 Rs 50000", "Claim: <ID_1> Rs 50000"),
+    ("क्लेम: P/123456/01/2026 रुपये 50000", "क्लेम: <ID_1> रुपये 50000"),
+    ("क्लेम: MH88231 साल 2026", "क्लेम: <ID_1> साल 2026"),
 ])
 def test_more_policy_and_id_forms(text, expected):
     _check(text, expected)
@@ -122,9 +131,61 @@ def test_devanagari_titled_names(text, expected):
     _check(text, expected)
 
 
+@pytest.mark.parametrize("text,names", [
+    ("Dr\nAsha Rao came", ["Asha Rao"]),
+    ("Dr.\r\nAsha Rao came", ["Asha Rao"]),
+    ("डॉ.\nमेहता", ["मेहता"]),
+    # The line above ends in a word that is also a title
+    ("MS\nDr. Anil Sharma", ["Anil Sharma"]),
+    ("MS\nMr. Ramesh Patil", ["Ramesh Patil"]),
+    ("MS\nDr\nAnil Sharma", ["Anil Sharma"]),
+    ("श्री\nश्री रमेश पाटील", ["रमेश पाटील"]),
+    # Two titles
+    ("Dr. Mrs. Sunita Patil came", ["Sunita Patil"]),
+    ("Dr. (Mrs.) Sunita Patil came", ["Sunita Patil"]),
+    ("Dr.(Smt)Sunita Patil came", ["Sunita Patil"]),
+    ("Dr (Mrs.)\nSunita Patil came", ["Sunita Patil"]),
+    ("डॉ. (श्रीमती) सुनीता पाटील", ["सुनीता पाटील"]),
+    ("Dr. Anil Sharma Dr. A. K. Rao", ["Anil Sharma", "A. K. Rao"]),
+])
+def test_names_after_a_line_break_or_two_titles(text, names):
+    (out,), mapping = redact([text])
+    assert [word for name in names for word in name.split() if word in out] == []
+    assert restore(out, mapping) == text
+
+
+@pytest.mark.parametrize("space", ["\xa0", "\u2009"])
+@pytest.mark.parametrize("text,expected", [
+    ("Seen by Dr.~Asha Rao today.", "Seen by Dr.~<NAME_1> today."),
+    ("Mrs. Sunita~Patil", "Mrs. <NAME_1>"),
+    ("Mrs.~Sunita~Patil", "Mrs.~<NAME_1>"),
+    ("श्री~रमेश~पाटील", "श्री~<NAME_1>"),
+])
+def test_unusual_spaces_in_titled_names(text, expected, space):
+    _check(text.replace("~", space), expected.replace("~", space))
+
+
+@pytest.mark.parametrize("keep", [
+    "Signed by the Dr.\n\nThe Hospital shall", "डॉ.\n\nरुग्णालय",
+    "Medical Superintendent (MS) The Hospital", "(Seen by the Dr.) The Hospital",
+])
+def test_title_far_from_the_next_words(keep):
+    _check(keep, keep)
+
+
 @pytest.mark.parametrize("keep", ["Room 75000\n80000", "Bills:\n5000\n6000\n7000"])
 def test_numbers_are_not_joined_across_lines(keep):
     _check(keep, keep)
+
+
+# Form leaders and separator lines after a label must not make the patterns backtrack badly
+@pytest.mark.parametrize("filler", [".", "-"])
+@pytest.mark.parametrize("head,length", [("Claim: ", 4000), ("Claim: 1", 20000), ("claim no ", 20000), ("UHID ", 20000)])
+def test_long_filler_runs_are_fast(head, length, filler):
+    text = head + filler * length
+    start = time.perf_counter()
+    _check(text, text)
+    assert time.perf_counter() - start < 1.5
 
 
 def test_known_name_parts():

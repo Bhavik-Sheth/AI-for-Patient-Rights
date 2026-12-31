@@ -60,7 +60,8 @@ class PdfService:
         if draft_ids:
             drafts_result = await db.execute(select(ComplaintDraft).filter(
                 ComplaintDraft.draft_id.in_(draft_ids),
-                ComplaintDraft.case_id == case_id
+                ComplaintDraft.case_id == case_id,
+                ComplaintDraft.deleted == False
             ))
             drafts = drafts_result.scalars().all()
 
