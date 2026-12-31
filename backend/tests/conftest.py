@@ -1,6 +1,7 @@
 import os
 import subprocess
 import sys
+import time
 
 # Must be set before anything from `app` is imported: settings and engine are built at import time.
 # TEST_DB_NAME lets parallel runs use separate databases.
@@ -8,16 +9,22 @@ TEST_DB = os.environ.get("TEST_DB_NAME") or "nyayaswasth_test"
 # This database gets dropped, so refuse anything not named as a test database
 assert "test" in TEST_DB, f"TEST_DB_NAME must contain 'test', got {TEST_DB!r}"
 os.environ["POSTGRES_DB"] = TEST_DB
+SUPABASE_URL = "https://test.supabase.co"
+os.environ["SUPABASE_URL"] = SUPABASE_URL
 
 import asyncpg
 import httpx
+import jwt
 import pytest
+from cryptography.hazmat.primitives.asymmetric import ec
 from sqlalchemy import text
 
 from app.config import settings
 from app.database import AsyncSessionLocal, engine
 from app.main import app
 from app.models.db import Base
+
+SIGNING_KEY = ec.generate_private_key(ec.SECP256R1())
 
 
 @pytest.fixture(scope="session")
@@ -65,3 +72,34 @@ async def client():
 async def db():
     async with AsyncSessionLocal() as session:
         yield session
+
+
+@pytest.fixture(autouse=True)
+def local_signing_key(monkeypatch):
+    """Verify against the test key instead of fetching Supabase's JWKS."""
+    monkeypatch.setattr("app.dependencies.signing_key", lambda token: SIGNING_KEY.public_key())
+
+
+@pytest.fixture
+def make_token():
+    def make(sub: str, /, **claim_overrides) -> str:
+        claims = {
+            "sub": sub,
+            "aud": "authenticated",
+            "iss": f"{SUPABASE_URL}/auth/v1",
+            "role": "authenticated",
+            "exp": int(time.time()) + 3600,
+            **claim_overrides,
+        }
+        claims = {name: value for name, value in claims.items() if value is not None}
+        return jwt.encode(claims, SIGNING_KEY, algorithm="ES256")
+
+    return make
+
+
+@pytest.fixture
+def auth(make_token):
+    def headers(sub: str) -> dict:
+        return {"Authorization": f"Bearer {make_token(sub)}"}
+
+    return headers
