@@ -1,9 +1,8 @@
-import 'dart:async';
 import 'dart:js_interop';
 
-import 'package:clock/clock.dart';
 import 'package:web/web.dart' as web;
 
+import 'long_timer.dart';
 import 'notifier.dart';
 
 Notifier createNotifier() => _WebNotifier();
@@ -11,7 +10,7 @@ Notifier createNotifier() => _WebNotifier();
 /// A browser cannot schedule a notification, so a timer in the page shows it.
 /// Nothing is shown once the tab is closed.
 class _WebNotifier implements Notifier {
-  final _waiting = <String, Timer>{};
+  final _waiting = <String, LongTimer>{};
 
   @override
   Future<bool> requestPermission() async {
@@ -31,7 +30,7 @@ class _WebNotifier implements Notifier {
     String body,
   ) async {
     await cancel(id);
-    _waiting[id] = Timer(due.difference(clock.now()), () {
+    _waiting[id] = LongTimer(due, () {
       _waiting.remove(id);
       try {
         if (web.Notification.permission == 'granted') {
