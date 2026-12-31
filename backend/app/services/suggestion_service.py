@@ -9,6 +9,7 @@ import uuid
 from app.models.db.case import QueryLog, CaseTimelineEvent
 from app.models.db.case_suggested_actions import CaseSuggestedActions
 from app.models.db.user_enforcement_progress import UserEnforcementProgress
+from app.services.case_service import CaseService
 from app.services.llm_service import llm_service
 
 logger = logging.getLogger(__name__)
@@ -63,12 +64,11 @@ If there is an active enforcement step, set linked_step_id to '{active_step_id}'
         messages = [{"role": "user", "content": f"Case Thread:\n{thread_summary}\n\n{step_context}"}]
 
         # 4. Call LLM (No streaming needed for short JSON)
-        full_response = ""
+        names = await CaseService.get_owner_names(db, case_id)
         try:
-            async for chunk in llm_service.complete_stream(messages, system_prompt):
-                full_response += chunk
-            
-            parsed = json.loads(full_response)
+            parsed = json.loads(await llm_service.complete(
+                messages, system_prompt, json_mode=True, names=names
+            ))
             suggested_actions = parsed.get("suggested_actions", [])
         except Exception as e:
             logger.error(f"Failed to generate/parse suggestions: {e}")

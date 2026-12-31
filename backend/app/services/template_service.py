@@ -9,7 +9,7 @@ from app.config import settings
 from app.models.db.complaint_template import ComplaintTemplate
 from app.models.db.case import Case
 from app.models.db.user_profile import UserProfile
-from app.services.llm_service import llm_service
+from app.services.llm_service import LLMUnavailable, llm_service
 
 logger = logging.getLogger(__name__)
 redis_client = redis.Redis(host=settings.REDIS_HOST, port=settings.REDIS_PORT, decode_responses=True)
@@ -57,16 +57,13 @@ class TemplateService:
             raise ValueError(f"Template rendering failed: {e}")
 
     @staticmethod
-    async def smooth(rendered_text: str) -> str:
+    async def smooth(rendered_text: str, names=()) -> str:
         system_prompt = "Improve the formal register and grammar of this complaint letter. Do not change facts, names, dates, or legal references. Return only the improved letter text. Do not add any preamble or conversational text."
         messages = [{"role": "user", "content": rendered_text}]
         
-        full_response = ""
         try:
-            async for chunk in llm_service.complete_stream(messages, system_prompt):
-                full_response += chunk
-            return full_response.strip()
-        except Exception as e:
+            return (await llm_service.complete(messages, system_prompt, names=names)).strip()
+        except LLMUnavailable as e:
             logger.error(f"LLM Smoothing failed: {e}")
             # If smoothing fails, return the unsmoothed text as a fallback
             return rendered_text

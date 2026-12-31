@@ -7,7 +7,6 @@ asyncpg
 alembic
 python-dotenv
 openai
-groq
 redis
 python-multipart
 httpx

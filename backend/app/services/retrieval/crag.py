@@ -1,5 +1,5 @@
 """
-CRAG (Corrective RAG): batch-scores retrieved chunks using Groq Llama 8B.
+CRAG (Corrective RAG): batch-scores retrieved chunks.
 ACCEPT (>0.7) → use directly
 UNCERTAIN (0.4-0.7) → trigger Firecrawl web fallback
 REJECT (<0.4) → discard
@@ -9,8 +9,9 @@ If total accepted < 2, sets wiki_fallback_mode = True.
 import json
 import logging
 from dataclasses import dataclass, field
-import groq
 from app.config import settings
+from app.services.llm_service import llm_service
+from app.services.redaction import redact
 from app.services.retrieval.triple_path import ScoredChunk
 
 logger = logging.getLogger(__name__)
@@ -34,15 +35,6 @@ class CRAGResult:
 
 
 class CRAG:
-    def __init__(self):
-        self._client = None
-
-    @property
-    def client(self):
-        if self._client is None:
-            self._client = groq.AsyncGroq(api_key=settings.GROQ_API_KEY or "dummy")
-        return self._client
-
     async def score(self, query: str, candidates: list[ScoredChunk]) -> CRAGResult:
         """Score candidates and filter by ACCEPT/UNCERTAIN/REJECT thresholds."""
         if not candidates:
@@ -54,13 +46,7 @@ class CRAG:
         prompt = CRAG_BATCH_PROMPT.format(query=query, passages=passages_text)
 
         try:
-            response = await self.client.chat.completions.create(
-                model=settings.GROQ_MODEL,
-                messages=[{"role": "user", "content": prompt}],
-                max_tokens=300,
-                temperature=0.0,
-            )
-            raw = response.choices[0].message.content.strip()
+            raw = (await llm_service.complete([{"role": "user", "content": prompt}])).strip()
             # Strip markdown code fences if present
             if raw.startswith("```"):
                 raw = raw.split("```")[1].lstrip("json").strip()
@@ -113,6 +99,7 @@ class CRAG:
         """Scrape whitelisted sources via Firecrawl for UNCERTAIN queries."""
         if not settings.FIRECRAWL_API_KEY:
             return []
+        (query,), _ = redact([query])  # the web search is an outside service too
         try:
             from firecrawl import FirecrawlApp
             app = FirecrawlApp(api_key=settings.FIRECRAWL_API_KEY)

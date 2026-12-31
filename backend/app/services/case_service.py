@@ -2,6 +2,7 @@ from typing import Optional
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 from app.models.db.case import Case, CaseTimelineEvent
+from app.models.db.user_profile import UserProfile
 from app.models.schemas.case import CaseCreateRequest
 import json
 import logging
@@ -50,6 +51,16 @@ class CaseService:
         
         return new_case
         
+    @staticmethod
+    async def get_owner_names(db: AsyncSession, case_id: str) -> list[str]:
+        """The case owner's full name, to be redacted from text sent to the LLM."""
+        result = await db.execute(
+            select(UserProfile.full_name)
+            .join(Case, Case.user_id == UserProfile.user_id)
+            .filter(Case.case_id == case_id)
+        )
+        return [name for name in result.scalars() if name]
+
     @staticmethod
     async def add_timeline_event(db: AsyncSession, case_id: str, event_type: str, event_data: dict):
         event = CaseTimelineEvent(

@@ -23,9 +23,9 @@ class Settings(BaseSettings):
     # LLM
     NVIDIA_NIM_API_KEY: str = ""
     NIM_BASE_URL: str = "https://integrate.api.nvidia.com/v1"
-    NIM_MODEL: str = "meta/llama-3.1-70b-instruct"
-    GROQ_API_KEY: str = ""
-    GROQ_MODEL: str = "llama-3.1-8b-instant"
+    SARVAM_API_KEY: str = ""
+    SARVAM_BASE_URL: str = "https://api.sarvam.ai/v2"
+    SARVAM_MODEL: str = "sarvam-105b"
     
     # MinIO
     MINIO_ENDPOINT: str = "localhost:9000"

@@ -1,63 +1,108 @@
-import openai
-from openai import AsyncOpenAI
-import groq
-from app.config import settings
-import logging
-from typing import AsyncGenerator
+"""The only place that talks to a chat model. Personal details are redacted before they leave."""
 import json
+import logging
+from collections.abc import AsyncIterator, Sequence
+
+from openai import AsyncOpenAI
+
+from app.config import settings
+from app.services.redaction import redact, restore, restore_stream
 
 logger = logging.getLogger(__name__)
 
+# The model's reasoning tokens count against max_tokens, so a small budget returns nothing
+MIN_MAX_TOKENS = 2048
+
+
+class LLMUnavailable(Exception):
+    """The model could not give a complete reply."""
+
+
 class LLMService:
     def __init__(self):
-        # NIM Primary
-        self.nim_client = AsyncOpenAI(
-            base_url=settings.NIM_BASE_URL,
-            api_key=settings.NVIDIA_NIM_API_KEY or "dummy_key_to_bypass_init"
+        self.client = AsyncOpenAI(
+            base_url=settings.SARVAM_BASE_URL,
+            api_key=settings.SARVAM_API_KEY or "dummy_key_to_bypass_init",
         )
-        self.nim_model = settings.NIM_MODEL
-        
-        # Groq Fallback
-        self.groq_client = groq.AsyncGroq(
-            api_key=settings.GROQ_API_KEY or "dummy_key_to_bypass_init"
-        )
-        self.groq_model = settings.GROQ_MODEL
 
-    async def complete_stream(self, messages: list[dict], system_prompt: str) -> AsyncGenerator[str, None]:
-        full_messages = [{"role": "system", "content": system_prompt}] + messages
-        
+    async def complete(
+        self,
+        messages: list[dict],
+        system_prompt: str = "",
+        *,
+        json_mode: bool = False,
+        max_tokens: int = MIN_MAX_TOKENS,
+        temperature: float = 0.0,
+        names: Sequence[str] = (),
+    ) -> str:
+        request, mapping = self._build_request(
+            messages, system_prompt, json_mode, max_tokens, temperature, names
+        )
         try:
-            # Try NIM first
-            logger.info(f"Attempting LLM call via NIM ({self.nim_model})")
-            stream = await self.nim_client.chat.completions.create(
-                model=self.nim_model,
-                messages=full_messages,
-                stream=True,
-                response_format={"type": "json_object"} # Require JSON output
-            )
-            async for chunk in stream:
-                if chunk.choices[0].delta.content is not None:
-                    yield chunk.choices[0].delta.content
-                    
+            response = await self.client.chat.completions.create(**request)
+            choice = response.choices[0]
+            content = choice.message.content
         except Exception as e:
-            logger.warning(f"NIM failed: {str(e)}. Falling back to Groq.")
-            try:
-                # Fallback to Groq
-                logger.info(f"Attempting LLM call via Groq ({self.groq_model})")
-                stream = await self.groq_client.chat.completions.create(
-                    model=self.groq_model,
-                    messages=full_messages,
-                    stream=True,
-                    response_format={"type": "json_object"}
-                )
-                async for chunk in stream:
-                    if chunk.choices[0].delta.content is not None:
-                        yield chunk.choices[0].delta.content
-            except Exception as groq_e:
-                logger.error(f"Both NIM and Groq failed. Groq error: {str(groq_e)}")
-                yield json.dumps({
-                    "error": "LLM services unavailable",
-                    "details": str(groq_e)
-                })
+            logger.error(f"LLM call failed: {e}")
+            raise LLMUnavailable("LLM call failed") from e
+        self._check_complete(content, choice.finish_reason)
+        return restore(content, mapping)
+
+    async def complete_stream(
+        self,
+        messages: list[dict],
+        system_prompt: str,
+        *,
+        json_mode: bool = True,
+        names: Sequence[str] = (),
+    ) -> AsyncIterator[str]:
+        request, mapping = self._build_request(
+            messages, system_prompt, json_mode, MIN_MAX_TOKENS, 0.0, names
+        )
+        async for text in restore_stream(self._stream(request), mapping):
+            yield text
+
+    async def _stream(self, request: dict) -> AsyncIterator[str]:
+        content, finish_reason = "", None
+        try:
+            stream = await self.client.chat.completions.create(**request, stream=True)
+            async for chunk in stream:
+                if not chunk.choices:  # the usage chunk
+                    continue
+                choice = chunk.choices[0]
+                finish_reason = choice.finish_reason or finish_reason
+                if choice.delta.content:
+                    content += choice.delta.content
+                    yield choice.delta.content
+        except Exception as e:
+            logger.error(f"LLM stream failed: {e}")
+            raise LLMUnavailable("LLM stream failed") from e
+        self._check_complete(content, finish_reason)
+
+    @staticmethod
+    def _build_request(messages, system_prompt, json_mode, max_tokens, temperature, names):
+        if system_prompt:
+            messages = [{"role": "system", "content": system_prompt}, *messages]
+        texts, mapping = redact([m["content"] for m in messages], names)
+        request = {
+            "model": settings.SARVAM_MODEL,
+            "messages": [{**m, "content": text} for m, text in zip(messages, texts)],
+            "max_tokens": max(max_tokens, MIN_MAX_TOKENS),
+            "temperature": temperature,
+            "reasoning_effort": "low",
+        }
+        if json_mode:
+            request["response_format"] = {"type": "json_object"}
+            # Restored values land inside JSON strings, so escape them
+            mapping = {k: json.dumps(v, ensure_ascii=False)[1:-1] for k, v in mapping.items()}
+        return request, mapping
+
+    @staticmethod
+    def _check_complete(content: str | None, finish_reason: str | None) -> None:
+        # "length" means the token budget ran out: the reply is missing or cut off
+        if finish_reason == "length" or not (content and content.strip()):
+            logger.error(f"LLM reply unusable (finish_reason={finish_reason})")
+            raise LLMUnavailable("LLM reply was empty or cut off")
+
 
 llm_service = LLMService()

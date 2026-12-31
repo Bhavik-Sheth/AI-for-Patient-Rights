@@ -29,6 +29,11 @@ class DraftService:
         return missing
 
     @staticmethod
+    def _names(variables: dict) -> list[str]:
+        """Values to redact: those of variables such as patient_name or hospital_name."""
+        return [str(value) for key, value in variables.items() if key.endswith("_name") and value]
+
+    @staticmethod
     async def create_draft(db: AsyncSession, case_id: str, template_id: str, user_id: str, variables: dict | None = None) -> ComplaintDraftDetail:
         template = await TemplateService.get_template(db, template_id)
         if not template:
@@ -55,7 +60,7 @@ class DraftService:
         
         if not missing_vars:
             raw_text = TemplateService.render(template, merged_vars)
-            rendered_letter = await TemplateService.smooth(raw_text)
+            rendered_letter = await TemplateService.smooth(raw_text, names=DraftService._names(merged_vars))
         else:
             status = "incomplete"
 
@@ -98,7 +103,9 @@ class DraftService:
             
             if not draft.missing_variables:
                 raw_text = TemplateService.render(template, draft.variables_used)
-                draft.rendered_letter = await TemplateService.smooth(raw_text)
+                draft.rendered_letter = await TemplateService.smooth(
+                    raw_text, names=DraftService._names(draft.variables_used)
+                )
                 draft.status = "draft" if draft.status == "incomplete" else draft.status
             else:
                 draft.status = "incomplete"

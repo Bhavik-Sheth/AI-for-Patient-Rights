@@ -6,7 +6,7 @@ from app.models.db.case import QueryLog
 from app.services.case_service import CaseService
 from app.services.retrieval.retrieval_service import retrieval_service
 from app.services.prompt_service import PromptService
-from app.services.llm_service import llm_service
+from app.services.llm_service import LLMUnavailable, llm_service
 from app.services.wiki_service import wiki_service
 from datetime import datetime, timezone
 import uuid
@@ -73,10 +73,14 @@ class QueryPipeline:
 
         # 5. Stream LLM response
         full_response_text = ""
+        names = await CaseService.get_owner_names(db, case_id)
         try:
-            async for chunk in llm_service.complete_stream(messages, system_prompt):
+            async for chunk in llm_service.complete_stream(messages, system_prompt, names=names):
                 full_response_text += chunk
                 yield chunk
+        except LLMUnavailable:
+            yield json.dumps({"error": "LLM services unavailable"})
+            return
         except Exception as e:
             logger.error(f"LLM Stream Error: {e}")
             yield json.dumps({"error": "Failed to generate response"})
