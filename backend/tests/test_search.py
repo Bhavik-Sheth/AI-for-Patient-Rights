@@ -193,6 +193,13 @@ async def test_search_keeps_to_the_kind_of_hospital(db, fake_models):
     assert (found(government), found(private)) == ([], ["detained: private"])
 
 
+async def test_without_topic_tags_there_is_no_tag_path(db):
+    # It would repeat the vector path and count every passage twice
+    await index_section(db, "MH", (CHUNK_TEXT, vector(1.0), ["discharge_rights"]))
+
+    assert await dense_retriever.retrieve_metadata_filtered(QUERY_VECTOR, db, "MH", topic_tags=[], top_k=10) == []
+
+
 def test_second_in_two_paths_beats_first_in_one():
     def path(*ids):
         # Raw scores from different searches are not comparable, so only the order counts

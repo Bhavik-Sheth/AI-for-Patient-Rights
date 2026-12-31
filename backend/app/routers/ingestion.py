@@ -9,7 +9,7 @@ import os
 import tempfile
 import logging
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, StringConstraints
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from app.database import get_db
@@ -17,7 +17,7 @@ from app.dependencies import require_admin, UserAuth
 from app.models.db.ingestion_log import IngestionLog
 from app.services.ingestion.orchestrator import ingestion_orchestrator
 from app.config import settings
-from typing import Optional
+from typing import Annotated, Optional
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -28,18 +28,21 @@ ALLOWED_MIMES = {
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
 }
 
+# Search matches the code exactly, so "mh " would hide the document
+StateCode = Annotated[str, StringConstraints(strip_whitespace=True, to_upper=True, min_length=1)]
+
 
 class FirecrawlIngestRequest(BaseModel):
     url: str
-    state_code: str = Field(min_length=1)
+    state_code: StateCode
     document_type: Optional[str] = "statute"
 
 
 @router.post("/ingest")
 async def ingest_document(
+    state_code: Annotated[StateCode, Form()],
     file: UploadFile = File(...),
     source_url: str = Form(..., min_length=1),  # the link cited to the user
-    state_code: str = Form(..., min_length=1),
     source_law: Optional[str] = Form(None),
     document_type: Optional[str] = Form("statute"),
     db: AsyncSession = Depends(get_db),

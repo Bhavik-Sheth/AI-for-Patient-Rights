@@ -45,6 +45,22 @@ async def test_quote_and_link_come_back_from_every_path(db, search):
     assert (found.effective_date, found.retrieved_on) == (EFFECTIVE, date(2026, 12, 31))
 
 
+async def test_an_upload_is_cited_by_link_without_a_quote(db):
+    # Its text is what the parser made of the file, not the source's exact words
+    log = IngestionLog(status="complete", source_url="https://example.org/upload.pdf")
+    db.add(log)
+    await db.flush()
+    db.add(Chunk(
+        source_doc_id=log.job_id, chunk_level=3, chunk_text="**Discharge** of a detained patient", state_code="MH",
+        embedding=VECTOR, embedding_model="embeddinggemma-2",
+    ))
+    await db.commit()
+
+    [found] = await sparse_retriever.retrieve("detained patient", db, "MH")
+
+    assert (found.quote, found.url) == (None, "https://example.org/upload.pdf")
+
+
 async def test_only_passages_with_a_link_are_cited(db, monkeypatch):
     db.add(UserProfile(user_id="u1", full_name="Asha Rao"))
     await db.flush()
