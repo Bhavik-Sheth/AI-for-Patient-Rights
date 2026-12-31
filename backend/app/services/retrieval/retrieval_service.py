@@ -94,9 +94,9 @@ class RetrievalService:
             # Step 7: Wiki retrieval
             wiki_entries = []
             if query_embedding:
-                wiki_entries = await wiki_retriever.retrieve(
+                wiki_entries = await self._in_savepoint(db, wiki_retriever.retrieve(
                     query_embedding, db, wiki_fallback_mode=crag_result.wiki_fallback_mode
-                )
+                )) or []
 
             return RetrievalResult(
                 chunks=crag_result.accepted,

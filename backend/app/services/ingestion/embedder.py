@@ -31,6 +31,7 @@ class Embedder:
         self.client = AsyncOpenAI(
             base_url=settings.SARVAM_BASE_URL,
             api_key=settings.SARVAM_API_KEY or "dummy_key_to_bypass_init",
+            timeout=30,
             max_retries=0,  # retried below
             timeout=REQUEST_TIMEOUT,
         )

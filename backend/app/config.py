@@ -1,4 +1,4 @@
-from pydantic import Field
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
@@ -52,5 +52,11 @@ class Settings(BaseSettings):
     COARSE_TOP_K: int = 5
     
     model_config = SettingsConfigDict(env_file=".env", env_ignore_empty=True, extra="ignore")
+
+    @field_validator("SUPABASE_URL")
+    @classmethod
+    def _drop_trailing_slash(cls, url: str) -> str:
+        # Token issuers are compared exactly, and paths are appended to this
+        return url.rstrip("/")
 
 settings = Settings()

@@ -51,6 +51,15 @@ _NOT_A_QUANTITY_WITH_UNIT = (
     rf"(?!{_QUANTITY}[ \t]*(?:{_UNITS})(?![ \t.:]*\d))"
 )
 
+_LABEL = r"(?:\b(?:policy|claim|member|TPA)|पॉलिसी|क्लेम)"
+_NUMBER_WORD = r"(?:(?:no|number|id)\b|क्रमांक|नंबर|संख्या)"
+# "150000rupees", "FY2026-27" and "Dec-2026" have letters and digits but are not IDs
+_NOT_JOINED_UNIT_OR_YEAR = (
+    rf"(?![0-9.]+(?:{_UNITS}){_TOKEN_END})"
+    r"(?!(?:FY|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*[-/.]?(?:19|20)\d\d"
+    rf"(?:[-/](?:19|20)?\d\d)?{_TOKEN_END})"
+)
+
 _TITLE = r"(?i:mr|mrs|ms|miss|master|dr|smt|shri|sri|shrimati|kum|kumari)"
 _DEVANAGARI_TITLE = r"(?:श्रीमती|श्री|डॉ|सौ|कु)"
 _LINE_BREAK = r"[ \t]*\r?\n[ \t]*"
@@ -63,20 +72,21 @@ def _second_title(title: str) -> str:
 
 # Each pattern's "v" group is the span that gets replaced.
 _PATTERNS = [
-    ("EMAIL", re.compile(r"(?P<v>[\w.+-]+@[\w-]+(?:\.[\w-]+)+)", re.ASCII)),
+    ("EMAIL", re.compile(r"(?P<v>[\w.+-]{1,64}@[\w-]+(?:\.[\w-]+)+)", re.ASCII)),
     # Policy, claim and member numbers after an explicit label ("claim no", "UHID")
     ("ID", re.compile(
         r"(?:\b(?:policy|claim|member|TPA)[ \t]*(?:no|number|id)\b"
         r"|\bUHID(?:[ \t]*(?:no|number|id))?(?![A-Za-z])"
         r"|(?:पॉलिसी|क्लेम)[ \t]*(?:क्रमांक|नंबर|संख्या))"
-        r"(?:\s+is\b)?[\s.:#-]*"
-        rf"(?P<v>(?=[A-Z0-9]){_NOT_AMOUNT_OR_DATE}(?:{_SPACED_PREFIX})?(?=[A-Z0-9_/.-]*\d){_ID_TOKEN})",
+        r"(?:\s+(?:is|was)\b)?[\s.:#-]*"
+        rf"(?P<v>(?=[A-Z0-9]){_NOT_AMOUNT_OR_DATE}(?:{_SPACED_PREFIX})?(?=[A-Z0-9_/.-]{{0,40}}\d){_ID_TOKEN})",
         re.IGNORECASE,
     )),
     # A bare "claim:" is often followed by ordinary facts, so the value must look like an ID
-    # (a letter before a digit, a "/", or 6+ digits) and be on the same line
+    # (a letter before a digit, a "/", or 6+ digits) and be on the same line. The same goes for a
+    # label with other words before the "no", as in "Policy HDFC-ERGO no. 2828100456"
     ("ID", re.compile(
-        r"(?:\b(?:policy|claim|member|TPA)|पॉलिसी|क्लेम)[ \t]*[:#][ \t.:#-]*"
+        rf"{_LABEL}(?:[ \t]*[:#]|(?:[ \t]+\S{{1,30}}){{1,2}}[ \t]+{_NUMBER_WORD}(?:[ \t]+is\b)?)[ \t.:#-]*"
         rf"(?P<v>(?=[A-Z0-9]){_NOT_AMOUNT_OR_DATE}{_NOT_PAISE_OR_YEARS}{_NOT_A_QUANTITY_WITH_UNIT}"
         rf"(?:{_SPACED_PREFIX}(?=(?:[/.-]*\d){{4}})"
         r"|(?=[0-9_/.-]*[A-Z][A-Z_/.-]*\d|[A-Z0-9_.-]*/[A-Z0-9_/.-]*?\d|(?:[A-Z_/.-]*\d){6}))"
@@ -84,9 +94,27 @@ _PATTERNS = [
         rf"{_TOKEN_END}(?![ \t]*/-)",
         re.IGNORECASE,
     )),
-    # Indian mobile numbers
+    # With only a space after the label, the value must clearly be an ID: letters and 4+ digits,
+    # two or more slashes, or 8+ digits
+    ("ID", re.compile(
+        rf"{_LABEL}[ \t]+"
+        rf"(?P<v>(?=[A-Z0-9]){_NOT_AMOUNT_OR_DATE}{_NOT_PAISE_OR_YEARS}{_NOT_A_QUANTITY_WITH_UNIT}"
+        rf"{_NOT_JOINED_UNIT_OR_YEAR}"
+        r"(?:(?=[0-9_/.-]*[A-Z])(?=(?:[A-Z_/.-]*\d){4})"
+        r"|(?=(?:[A-Z0-9_.-]*/){2}[A-Z0-9_/.-]*\d)|(?=(?:[/.-]*\d){8}))"
+        rf"{_ID_TOKEN})"
+        rf"{_TOKEN_END}(?![ \t]*/-)",
+        re.IGNORECASE,
+    )),
+    # Indian mobile numbers, as 5-5 or 3-3-4
     ("PHONE", re.compile(
-        rf"(?<![A-Za-z0-9_+])(?P<v>(?:(?:\+91|91|0){_GAP})?[6-9]\d{{4}}{_GAP}\d{{5}}){_END}"
+        rf"(?<![A-Za-z0-9_+])(?P<v>(?:(?:\+91|91|0){_GAP})?[6-9]"
+        rf"(?:\d{{4}}{_GAP}\d{{5}}|\d{{2}}{_GAP}\d{{3}}{_GAP}\d{{4}})){_END}"
+    )),
+    # Landlines: an area code of 2 to 4 digits, a separator, and 10 digits in all
+    ("PHONE", re.compile(
+        rf"(?<![A-Za-z0-9_+])(?P<v>(?:\+91{_GAP}|0)"
+        rf"(?:\d{{2}}[ -]\d{{4}}{_GAP}\d{{4}}|\d{{3}}[ -]\d{{3}}{_GAP}\d{{4}}|\d{{4}}[ -]\d{{3}}{_GAP}\d{{3}})){_END}"
     )),
     # Aadhaar
     ("ID", re.compile(rf"(?<![A-Za-z0-9_])(?P<v>\d{{4}}{_GAP}\d{{4}}{_GAP}\d{{4}}){_END}")),
