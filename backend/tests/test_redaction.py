@@ -1,3 +1,4 @@
+import json
 import time
 
 import pytest
@@ -198,6 +199,26 @@ def test_short_name_parts_are_ignored():
 
 def test_title_does_not_swallow_currency():
     _check("Dr. Shah Rs 5000", "Dr. <NAME_1> Rs 5000")
+
+
+# Text sent to the model inside a JSON string has its line breaks and tabs written as \n, \r and \t
+def test_details_after_a_line_break_or_tab_inside_json_are_redacted():
+    text = (
+        "Call\n9876543210 today.\nAadhaar:\n1234 5678 9012\r\nPolicy no:\nAB123456\n"
+        "Seen by Dr.\nSharma\n\tAsha\nRao"
+    )
+
+    [out], mapping = redact([json.dumps({"passage": text})], names=["Asha Rao"])
+
+    for secret in ("9876543210", "1234 5678 9012", "AB123456", "Sharma", "Asha", "Rao"):
+        assert secret not in out
+    assert json.loads(restore(out, mapping)) is not None
+
+
+def test_text_without_details_inside_json_is_unchanged():
+    sent = json.dumps({"passage": "One\ntwo\tthree\r\nfour"})
+
+    assert redact([sent])[0] == [sent]
 
 
 async def _stream(chunks, mapping):

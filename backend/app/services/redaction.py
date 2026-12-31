@@ -129,6 +129,8 @@ def redact(texts: Sequence[str], names: Sequence[str] = ()) -> tuple[list[str], 
         normalized = text.translate(_DEVANAGARI_DIGITS)
         # Non-breaking and thin spaces count as ordinary ones
         normalized = re.sub(r"[^\S\r\n]", " ", normalized)
+        # Inside JSON a line break or tab is written \n, \r or \t, whose letter would hide what follows
+        normalized = re.sub(r"\\[nrt]", "  ", normalized)
         spans = [
             (*match.span("v"), kind)
             for kind, pattern in patterns
