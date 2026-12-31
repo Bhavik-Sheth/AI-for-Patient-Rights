@@ -135,6 +135,8 @@ _PATTERNS = [
     )),
 ]
 
+_MAX_NAME_PARTS = 8  # of each known name, tried on their own
+
 _PLACEHOLDER = re.compile(r"<(?:PHONE|EMAIL|ID|NAME)_\d+>")
 # A tail that could still turn into a placeholder once the next chunk arrives
 _PARTIAL_PLACEHOLDER = re.compile(r"<[A-Z]*_?\d*\Z")
@@ -142,16 +144,18 @@ _PARTIAL_PLACEHOLDER = re.compile(r"<[A-Z]*_?\d*\Z")
 
 def redact(texts: Sequence[str], names: Sequence[str] = ()) -> tuple[list[str], dict[str, str]]:
     """Return the redacted texts and a placeholder -> original mapping shared by all of them."""
-    # Each known name, and each part of it that is long enough to stand alone
-    known = []
+    # Each known name, and each part of it that is long enough to stand alone. Every one is a search
+    # of the whole text, and names come from the request, so none is tried twice and parts are capped
+    known = {}
     for name in names:
         parts = name.split()
         if parts:
-            known.append(r"\s+".join(map(re.escape, parts)))
-        known += [re.escape(part) for part in parts if len(part) >= 3]
+            known.setdefault(" ".join(parts).lower(), r"\s+".join(map(re.escape, parts)))
+        for part in [part for part in parts if len(part) >= 3][:_MAX_NAME_PARTS]:
+            known.setdefault(part.lower(), re.escape(part))
     patterns = _PATTERNS + [
         ("NAME", re.compile(rf"(?<!\w)(?P<v>{name}){_END}", re.IGNORECASE))
-        for name in known
+        for name in known.values()
     ]
     placeholders: dict[str, str] = {}  # original -> placeholder
     counts: dict[str, int] = {}

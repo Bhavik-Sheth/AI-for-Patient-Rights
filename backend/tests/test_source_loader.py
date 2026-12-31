@@ -174,6 +174,7 @@ async def test_stored_rows_carry_the_source_details(db, tmp_path, embedded):
     assert (first.source_law, first.document_type) == ("Made-up Rules", "regulation")
     assert first.effective_date == datetime(2021, 1, 14, tzinfo=timezone.utc)
     assert first.embedding_model == "embeddinggemma-2"
+    assert first.in_force is True and second.in_force is True  # or no claim could cite them
     [log] = await logs(db)
     assert first.source_doc_id == log.job_id
     assert (log.title, log.publisher, log.source_url, log.retrieved_on) == (

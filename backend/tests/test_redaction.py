@@ -1,4 +1,5 @@
 import json
+import re
 import time
 
 import pytest
@@ -239,6 +240,27 @@ def test_known_name_parts():
 
 def test_short_name_parts_are_ignored():
     _check("Om and Li met Shah", "Om and Li met <NAME_1>", names=["Om Li Shah"])
+
+
+def test_crafted_names_do_not_multiply_the_searches(monkeypatch):
+    """What one request can hold: 22 names of 200 characters, each of many short parts."""
+    names = [" ".join(f"{n:02}{chr(97 + part % 26)}{part}" for part in range(33)) for n in range(22)]
+    searches = []
+    compile_pattern = re.compile
+    monkeypatch.setattr(re, "compile", lambda *args: searches.append(args) or compile_pattern(*args))
+
+    (out,), _ = redact([f"Is {names[3]} there?"], names=[*names, *names, *(name.upper() for name in names)])
+
+    assert out == "Is <NAME_1> there?"
+    assert len(searches) <= 22 * 9  # each whole name and 8 of its parts
+
+
+def test_a_name_with_more_parts_than_are_tried_alone_is_replaced_whole():
+    name = "Alpha Bravo Charlie Delta Echo Foxtrot Golf Hotel India Juliet"
+
+    (out,), _ = redact([f"Is {name} there?"], names=[name])
+
+    assert out == "Is <NAME_1> there?"
 
 
 def test_title_does_not_swallow_currency():
