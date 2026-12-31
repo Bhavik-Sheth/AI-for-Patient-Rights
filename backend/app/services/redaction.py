@@ -38,7 +38,7 @@ _UNITS = (
     rf"(?![{_DEVANAGARI}])"
 )
 # Only a quantity can take a unit: digits with no letters and at most one "/"
-_QUANTITY = rf"[0-9_.-]*/?[0-9_.-]*[0-9]{_TOKEN_END}"
+_QUANTITY = rf"[0-9_.-]*(?:/[0-9_.-]*)?(?<=[0-9]){_TOKEN_END}"
 _ID_LENGTH = r"(?:[/.-]*\d){6}"
 # A unit followed by a figure ("Rs 50000", "Days: 5") starts the next fact
 _NOT_A_QUANTITY_WITH_UNIT = (
@@ -55,14 +55,14 @@ _PATTERNS = [
         r"|\bUHID(?:[ \t]*(?:no|number|id))?(?![A-Za-z])"
         r"|(?:पॉलिसी|क्लेम)[ \t]*(?:क्रमांक|नंबर|संख्या))"
         r"(?:\s+is\b)?[\s.:#-]*"
-        rf"(?P<v>{_NOT_AMOUNT_OR_DATE}(?:{_SPACED_PREFIX})?(?=[A-Z0-9_/.-]*\d){_ID_TOKEN})",
+        rf"(?P<v>(?=[A-Z0-9]){_NOT_AMOUNT_OR_DATE}(?:{_SPACED_PREFIX})?(?=[A-Z0-9_/.-]*\d){_ID_TOKEN})",
         re.IGNORECASE,
     )),
     # A bare "claim:" is often followed by ordinary facts, so the value must look like an ID
     # (a letter before a digit, a "/", or 6+ digits) and be on the same line
     ("ID", re.compile(
         r"(?:\b(?:policy|claim|member|TPA)|पॉलिसी|क्लेम)[ \t]*[:#][ \t.:#-]*"
-        rf"(?P<v>{_NOT_AMOUNT_OR_DATE}{_NOT_PAISE_OR_YEARS}{_NOT_A_QUANTITY_WITH_UNIT}"
+        rf"(?P<v>(?=[A-Z0-9]){_NOT_AMOUNT_OR_DATE}{_NOT_PAISE_OR_YEARS}{_NOT_A_QUANTITY_WITH_UNIT}"
         rf"(?:{_SPACED_PREFIX}(?=(?:[/.-]*\d){{4}})"
         r"|(?=[0-9_/.-]*[A-Z][A-Z_/.-]*\d|[A-Z0-9_.-]*/[A-Z0-9_/.-]*?\d|(?:[A-Z_/.-]*\d){6}))"
         rf"{_ID_TOKEN})"

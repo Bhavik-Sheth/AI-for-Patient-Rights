@@ -1,3 +1,5 @@
+import time
+
 import pytest
 
 from app.services.redaction import redact, restore, restore_stream
@@ -132,6 +134,16 @@ def test_devanagari_titled_names(text, expected):
 @pytest.mark.parametrize("keep", ["Room 75000\n80000", "Bills:\n5000\n6000\n7000"])
 def test_numbers_are_not_joined_across_lines(keep):
     _check(keep, keep)
+
+
+# Form leaders and separator lines after a label must not make the patterns backtrack badly
+@pytest.mark.parametrize("filler", [".", "-"])
+@pytest.mark.parametrize("head,length", [("Claim: ", 4000), ("Claim: 1", 20000), ("claim no ", 20000), ("UHID ", 20000)])
+def test_long_filler_runs_are_fast(head, length, filler):
+    text = head + filler * length
+    start = time.perf_counter()
+    _check(text, text)
+    assert time.perf_counter() - start < 1.5
 
 
 def test_known_name_parts():
