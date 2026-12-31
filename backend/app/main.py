@@ -36,7 +36,7 @@ app.include_router(cases.router, prefix=f"{settings.API_V1_STR}/cases", tags=["c
 app.include_router(query.router, prefix=f"{settings.API_V1_STR}/query", tags=["query"])
 app.include_router(notifications.router, prefix=f"{settings.API_V1_STR}/notifications", tags=["notifications"])
 app.include_router(enforcement.router, prefix=f"{settings.API_V1_STR}", tags=["enforcement"])
-app.include_router(suggested_actions.router, prefix=f"{settings.API_V1_STR}", tags=["suggested_actions"])
+app.include_router(suggested_actions.router, prefix=f"{settings.API_V1_STR}/cases", tags=["suggested_actions"])
 app.include_router(drafts.router, prefix=f"{settings.API_V1_STR}", tags=["drafts"])
 app.include_router(attachments.router, prefix=f"{settings.API_V1_STR}/cases", tags=["attachments"])
 app.include_router(export.router, prefix=f"{settings.API_V1_STR}/cases", tags=["export"])

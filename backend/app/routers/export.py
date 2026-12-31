@@ -2,10 +2,11 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 from typing import List
 from sqlalchemy.ext.asyncio import AsyncSession
+from app.access import case_owner
 from app.database import get_db
 from app.services.pdf_service import PdfService
 
-router = APIRouter(prefix="/cases", tags=["export"])
+router = APIRouter(tags=["export"], dependencies=[Depends(case_owner)])
 
 class ExportIncludeFlags(BaseModel):
     query_thread: bool = True
