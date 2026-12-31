@@ -236,6 +236,7 @@ void main() {
       await offered(tester);
       expect(find.text('Start the 24-hour timer'), findsOneWidget);
       expect(find.textContaining('SAMPLE TEXT'), findsOneWidget);
+      expect(find.text('Legal time limit'), findsOneWidget);
       expect(find.text('Start timer'), findsOneWidget);
       expect(notes.requests, 0);
       expect(cases.file.timers, isEmpty);
@@ -249,6 +250,24 @@ void main() {
       await open(tester, CaseFile.fromJson(saved));
       expect(tester.takeException(), isNull);
       expect(find.text('Start timer'), findsOneWidget);
+    });
+
+    testWidgets('no "Legal time limit" without the claim it rests on', (
+      tester,
+    ) async {
+      AgentAction offer(String id, String? claimId) => AgentAction(
+        id: id,
+        type: 'start_timer',
+        label: const LText('A made-up timer'),
+        payload: {'basis': 'legal', 'claim_id': claimId, 'hours': 24},
+      );
+      await open(
+        tester,
+        file(actions: [offer('a1', 'gone'), offer('a2', null)]),
+      );
+      expect(find.text('Start timer'), findsNWidgets(2));
+      expect(find.text('Legal time limit'), findsNothing);
+      expect(find.text('Promised time'), findsNothing);
     });
 
     testWidgets('closing the question starts no timer', (tester) async {

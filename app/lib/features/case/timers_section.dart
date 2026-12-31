@@ -69,11 +69,11 @@ class _OfferCard extends StatelessWidget {
           action.label.of(cases.language),
           style: theme.textTheme.titleMedium,
         ),
-        Text(
-          action.payload['basis'] == 'legal'
-              ? l10n.legalLimit
-              : l10n.promisedTime,
-        ),
+        // A limit is called legal only when the claim for it is here.
+        if (action.payload['basis'] != 'legal')
+          Text(l10n.promisedTime)
+        else if (claim != null)
+          Text(l10n.legalLimit),
         // The limit is shown only with the words it rests on.
         if (claim != null) ...[
           const SizedBox(height: 8),
