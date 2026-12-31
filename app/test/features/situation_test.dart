@@ -554,6 +554,90 @@ void main() {
     expect(find.text('State of the hospital: KA'), findsOneWidget);
   });
 
+  testWidgets('typed text is still there after leaving a failed turn', (
+    tester,
+  ) async {
+    final api = LinesApi([
+      [
+        {'type': 'status', 'stage': 'understanding'},
+        {'type': 'error', 'code': 'model_unavailable'},
+        {'type': 'done', 'reason': 'error'},
+      ],
+      [const AgentFailure(AgentFailureKind.cutOff)],
+      [complete],
+    ]);
+    await pumpApp(tester, api: api);
+    await tap(tester, find.text('What is happening?'));
+    await tester.enterText(messageBox, typed);
+    await tap(tester, send);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tap(tester, find.text('What is happening?'));
+    expect(textIn(tester, messageBox), typed);
+
+    // The follow-up box of the other screen has it too, and is emptied once
+    // the message has been answered.
+    await tap(tester, find.text('See your situation'));
+    await reveal(tester, followUpBox);
+    expect(textIn(tester, followUpBox), typed);
+    await tap(tester, find.byKey(const Key('send-follow-up')));
+    expect(textIn(tester, followUpBox), typed);
+    await tap(tester, find.byKey(const Key('send-follow-up')));
+    expect(textIn(tester, followUpBox), isEmpty);
+    expect(api.requests, hasLength(3));
+
+    // So is the box on the screen left underneath.
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(textIn(tester, messageBox), isEmpty);
+  });
+
+  testWidgets('intake scrolls up to say that a form was not sent', (
+    tester,
+  ) async {
+    await pumpApp(
+      tester,
+      api: LinesApi([
+        [
+          for (var i = 1; i <= 6; i++) question('q$i', 'city', ['yes', 'no']),
+          needsAnswer,
+        ],
+        [const AgentFailure(AgentFailureKind.offline)],
+      ]),
+      location: '/intake',
+    );
+    await tester.enterText(messageBox, typed);
+    await tap(tester, send);
+    await tap(tester, option('q6', 'yes'));
+    await tap(tester, find.byKey(const Key('submit-answers')));
+    final notice = tester.getRect(find.textContaining('You are offline'));
+    expect(notice.top, greaterThan(0));
+    expect(notice.bottom, lessThan(844));
+  });
+
+  testWidgets('the picked state can be tapped to try a failed change again', (
+    tester,
+  ) async {
+    final api = LinesApi([
+      [const AgentFailure(AgentFailureKind.offline)],
+      [complete],
+    ]);
+    await pumpApp(
+      tester,
+      api: api,
+      store: MemoryStore(saved: savedCase(), consent: true),
+      location: '/situation',
+    );
+    await tap(tester, find.text('Maharashtra'));
+    expect(api.requests, isEmpty);
+    await tap(tester, find.text('Another state'));
+    await tap(tester, find.text('Another state'));
+    expect(api.requests, hasLength(2));
+    expect(api.requests.last.facts.stateCode, 'other');
+    await tap(tester, find.text('Another state'));
+    expect(api.requests, hasLength(2));
+  });
+
   testWidgets('a long message is cut to 4000 characters', (tester) async {
     final api = LinesApi([
       [complete],

@@ -18,36 +18,35 @@ class IntakeScreen extends StatefulWidget {
   State<IntakeScreen> createState() => _IntakeScreenState();
 }
 
-class _IntakeScreenState extends State<IntakeScreen> {
-  /// Kept until the screen is left, so a failed turn can be sent again.
-  final _text = TextEditingController();
+class _IntakeScreenState extends State<IntakeScreen> with UnsentText {
+  final _scroll = ScrollController();
   bool _refused = false;
 
   @override
   void dispose() {
-    _text.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
   Future<void> _sendText() async {
-    final text = capped(_text.text);
-    if (text.isEmpty) return;
-    await _turn(_title(text), (cases) => cases.send(text));
+    final message = capped(text.text);
+    if (message.isEmpty) return;
+    await _turn(_title(message), (cases) => cases.send(message));
   }
 
   /// A quick button. Anything typed goes with it.
   Future<void> _choose(String situation, String label) {
-    final text = capped(_text.text);
+    final message = capped(text.text);
     return _turn(
-      text.isEmpty ? label : _title(text),
+      message.isEmpty ? label : _title(message),
       (cases) => cases.answer({
         'situation': situation,
-      }, message: text.isEmpty ? null : text),
+      }, message: message.isEmpty ? null : message),
     );
   }
 
-  static String _title(String text) =>
-      String.fromCharCodes(text.split('\n').first.runes.take(60));
+  static String _title(String message) =>
+      String.fromCharCodes(message.split('\n').first.runes.take(60));
 
   /// Runs a turn once the user has agreed, and moves on if there is nothing
   /// left to ask. [title] names a case that has no name yet.
@@ -65,6 +64,8 @@ class _IntakeScreenState extends State<IntakeScreen> {
     FocusManager.instance.primaryFocus?.unfocus();
     if (title != null) cases.nameCase(title);
     if (!await run(cases) || !mounted) return;
+    // Questions and failures are shown at the top.
+    if (cases.failure != null || cases.questions.isNotEmpty) _scroll.jumpTo(0);
     if (cases.failure == null &&
         cases.questions.isEmpty &&
         ModalRoute.of(context)!.isCurrent) {
@@ -83,6 +84,7 @@ class _IntakeScreenState extends State<IntakeScreen> {
     return AppScaffold(
       title: l10n.intakeTitle,
       body: SingleChildScrollView(
+        controller: _scroll,
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -115,7 +117,7 @@ class _IntakeScreenState extends State<IntakeScreen> {
                   Expanded(
                     child: TextField(
                       key: const Key('intake-message'),
-                      controller: _text,
+                      controller: text,
                       minLines: 3,
                       maxLines: 8,
                       inputFormatters: [LengthLimitingTextInputFormatter(4000)],
@@ -126,7 +128,7 @@ class _IntakeScreenState extends State<IntakeScreen> {
                       ),
                     ),
                   ),
-                  MicSlot(controller: _text),
+                  MicSlot(controller: text),
                 ],
               ),
               const SizedBox(height: 12),

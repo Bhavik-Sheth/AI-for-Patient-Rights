@@ -182,7 +182,8 @@ class CaseController extends ChangeNotifier {
     final ended = _ended = Completer<void>();
     var delivered = false;
     var offered = false;
-    _unsent = message;
+    // A turn without a message leaves the last one waiting.
+    _unsent = message ?? _unsent;
     _failure = null;
 
     _turn = _api
@@ -194,7 +195,6 @@ class CaseController extends ChangeNotifier {
             // got through leaves the screen and the case as they were.
             if (!delivered) {
               delivered = true;
-              _unsent = null;
               _questions = const [];
               _unconfirmed = const [];
               _doneReason = null;
@@ -224,7 +224,10 @@ class CaseController extends ChangeNotifier {
             };
             _end();
           },
-          onDone: _end,
+          onDone: () {
+            if (message != null && _failure == null) _unsent = null;
+            _end();
+          },
         );
     notifyListeners();
     return ended.future;

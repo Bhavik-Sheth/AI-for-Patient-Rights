@@ -11,6 +11,33 @@ import '../../data/case_store.dart';
 import '../../l10n/app_localizations.dart';
 import '../emergency/helplines.dart';
 
+/// A text box that gets back what the agent has not answered yet when its
+/// screen is opened again, and is emptied once that has been answered.
+mixin UnsentText<T extends StatefulWidget> on State<T> {
+  final text = TextEditingController();
+  bool _opened = false;
+  String? _unsent;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final unsent = CaseScope.of(context).unsent;
+    if (!_opened) {
+      _opened = true;
+      text.text = unsent ?? '';
+    } else if (unsent == null && text.text.trim() == _unsent) {
+      text.clear();
+    }
+    _unsent = unsent;
+  }
+
+  @override
+  void dispose() {
+    text.dispose();
+    super.dispose();
+  }
+}
+
 /// [text] trimmed and cut to the contract's 4000 characters.
 String capped(String text) =>
     String.fromCharCodes(text.trim().runes.take(4000));

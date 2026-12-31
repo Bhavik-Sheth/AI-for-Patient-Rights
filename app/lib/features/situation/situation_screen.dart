@@ -20,14 +20,12 @@ class SituationScreen extends StatefulWidget {
   State<SituationScreen> createState() => _SituationScreenState();
 }
 
-class _SituationScreenState extends State<SituationScreen> {
-  final _followUp = TextEditingController();
+class _SituationScreenState extends State<SituationScreen> with UnsentText {
   final _scroll = ScrollController();
   bool _refused = false;
 
   @override
   void dispose() {
-    _followUp.dispose();
     _scroll.dispose();
     super.dispose();
   }
@@ -48,12 +46,12 @@ class _SituationScreenState extends State<SituationScreen> {
   }
 
   Future<void> _ask() async {
-    final typed = _followUp.text;
-    final text = capped(typed);
-    if (text.isEmpty) return;
-    final went = await _turn((cases) => cases.send(text));
+    final typed = text.text;
+    final message = capped(typed);
+    if (message.isEmpty) return;
+    final went = await _turn((cases) => cases.send(message));
     // Kept after a failure, to be sent again.
-    if (went && mounted && _followUp.text == typed) _followUp.clear();
+    if (went && mounted && text.text == typed) text.clear();
   }
 
   @override
@@ -150,7 +148,8 @@ class _SituationScreenState extends State<SituationScreen> {
                 onSelected: cases.busy
                     ? null
                     : (_) {
-                        if (state == value) return;
+                        // After a failure the same chip tries again.
+                        if (state == value && cases.failure == null) return;
                         _turn((cases) => cases.answer({'state_code': value}));
                       },
               ),
@@ -206,7 +205,7 @@ class _SituationScreenState extends State<SituationScreen> {
         ),
       TextField(
         key: const Key('follow-up'),
-        controller: _followUp,
+        controller: text,
         minLines: 1,
         maxLines: 6,
         inputFormatters: [LengthLimitingTextInputFormatter(4000)],
