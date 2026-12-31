@@ -26,8 +26,8 @@ class Settings(BaseSettings):
     
     # MinIO
     MINIO_ENDPOINT: str = "localhost:9000"
-    MINIO_ACCESS_KEY: str = Field("minioadmin", repr=False)
-    MINIO_SECRET_KEY: str = Field("minioadmin", repr=False)
+    MINIO_ACCESS_KEY: str = Field("", repr=False)
+    MINIO_SECRET_KEY: str = Field("", repr=False)
     MINIO_USE_SSL: bool = False
     MINIO_ATTACHMENTS_BUCKET: str = "arogyaone-attachments"
     MINIO_EXPORTS_BUCKET: str = "arogyaone-exports"

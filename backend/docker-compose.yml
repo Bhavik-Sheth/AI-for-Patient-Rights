@@ -18,7 +18,7 @@ services:
     environment:
       POSTGRES_DB: arogyaone
       POSTGRES_USER: arogyaone
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in .env}
     volumes:
       - postgres_data:/var/lib/postgresql/data
     ports: ["5432:5432"]
@@ -27,8 +27,8 @@ services:
     image: minio/minio
     command: server /data --console-address ":9001"
     environment:
-      MINIO_ROOT_USER: minioadmin
-      MINIO_ROOT_PASSWORD: minioadmin
+      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:?set in .env}
+      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:?set in .env}
     volumes:
       - minio_data:/data
     ports: ["9000:9000", "9001:9001"]
