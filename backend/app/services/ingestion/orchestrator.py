@@ -11,7 +11,7 @@ from sqlalchemy import delete, select, update
 from app.models.db.chunk import Chunk
 from app.models.db.ingestion_log import IngestionLog
 from app.services.ingestion.parser import DocumentParser
-from app.services.ingestion.chunker import HierarchicalChunker
+from app.services.ingestion.chunker import HierarchicalChunker, ends_sentence
 from app.services.ingestion.metadata_extractor import metadata_extractor
 from app.services.ingestion.embedder import embedder
 from app.services.ingestion.indexer import indexer
@@ -191,12 +191,16 @@ class IngestionOrchestrator:
         so they chunk into the same windows.
         """
         def mask(text: str) -> str:
-            (text,), mapping = redact([text])
+            (masked,), mapping = redact([text])
             for placeholder, value in mapping.items():
-                # One per word, keeping the full stops that the chunker splits sentences on
-                words = [placeholder + (word[-1] if word[-1] in ".!?" else "") for word in value.split()]
-                text = text.replace(placeholder, " ".join(words))
-            return text
+                masked = masked.replace(placeholder, " ".join([placeholder] * len(value.split())))
+            # A sentence must end at the same words in both copies, or the chunker cuts them apart
+            words = []
+            for written, word in zip(text.split(), masked.split()):
+                if ends_sentence(written) != ends_sentence(word):
+                    word = word + "." if ends_sentence(written) else word.rstrip(".!?")
+                words.append(word)
+            return " ".join(words)
 
         return [{"heading": mask(s["heading"] or ""), "text": mask(s["text"])} for s in sections]
 

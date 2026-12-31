@@ -9,6 +9,14 @@ import re
 
 logger = logging.getLogger(__name__)
 
+# A full stop after one of these, or after an initial ("A. S. Gadkari"), ends no sentence
+_ABBREVIATION = re.compile(r"(?<![A-Za-z0-9])(?:Dr|Mr|Mrs|Ms|Smt|No|Rs|Ltd|viz|vs|[A-Z])\.$")
+
+
+def ends_sentence(word: str) -> bool:
+    return word.endswith((".", "!", "?")) and not _ABBREVIATION.search(word)
+
+
 @dataclass
 class Chunk:
     """A single chunk at any level."""
@@ -76,38 +84,20 @@ class HierarchicalChunker:
 
     def _sliding_window(self, text: str) -> list[str]:
         """Split text into overlapping word windows."""
-        # Sentence-aware split
-        sentences = re.split(r'(?<=[.!?])\s+', text.strip())
-        words_per_sentence: list[list[str]] = [s.split() for s in sentences if s.strip()]
-
-        # Flatten to words, keeping sentence boundaries
-        all_words = []
-        sentence_starts = []
-        for sent_words in words_per_sentence:
-            sentence_starts.append(len(all_words))
-            all_words.extend(sent_words)
-
-        if not all_words:
+        words = text.split()
+        if not words:
             return []
+        sentence_starts = [i + 1 for i, word in enumerate(words) if ends_sentence(word)]
 
         windows = []
         start = 0
-        while start < len(all_words):
-            end = min(start + self.WINDOW_WORDS, len(all_words))
-            if end == len(all_words):
-                # The rest fits. Aligning it would creep forward a word at a time
-                windows.append(" ".join(all_words[start:]))
-                break
-            # Align end to sentence boundary (don't split mid-sentence)
-            aligned_end = end
-            for s_start in reversed(sentence_starts):
-                if s_start <= end and s_start > start:
-                    aligned_end = s_start
-                    break
-
-            window_words = all_words[start:aligned_end if aligned_end > start else end]
-            windows.append(" ".join(window_words))
-
-            start = max(aligned_end - self.OVERLAP_WORDS, start + 1)
-
-        return [w for w in windows if w.strip()]
+        while len(words) - start > self.WINDOW_WORDS:
+            # End at a sentence, unless that leaves less than half a window: the next one would crawl
+            midpoint = start + self.WINDOW_WORDS // 2
+            limit = start + self.WINDOW_WORDS
+            end = max((i for i in sentence_starts if midpoint < i <= limit), default=limit)
+            windows.append(" ".join(words[start:end]))
+            start = end - self.OVERLAP_WORDS
+        # The rest fits
+        windows.append(" ".join(words[start:]))
+        return windows

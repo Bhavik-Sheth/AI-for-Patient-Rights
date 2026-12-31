@@ -14,6 +14,8 @@ logger = logging.getLogger(__name__)
 EMBEDDING_DIM = 768
 BATCH_SIZE = 32
 ATTEMPTS = 3
+REQUEST_TIMEOUT = 20  # seconds for one request
+QUERY_TIMEOUT = 8  # seconds for a search query, retries included; search then uses full text only
 
 # EmbeddingGemma expects a task prefix on every input
 QUERY_PREFIX = "task: search result | query: "
@@ -30,12 +32,16 @@ class Embedder:
             base_url=settings.SARVAM_BASE_URL,
             api_key=settings.SARVAM_API_KEY or "dummy_key_to_bypass_init",
             max_retries=0,  # retried below
+            timeout=REQUEST_TIMEOUT,
         )
 
     async def embed_query(self, text: str, names: Sequence[str] = ()) -> list[float]:
         """Embed a search query, with personal details and the given names redacted."""
         (text,), _ = redact([text], names)
-        return (await self._embed_with_retry([QUERY_PREFIX + text]))[0]
+        try:
+            return (await asyncio.wait_for(self._embed_with_retry([QUERY_PREFIX + text]), QUERY_TIMEOUT))[0]
+        except asyncio.TimeoutError:
+            raise EmbeddingError(f"Embedding call took over {QUERY_TIMEOUT}s") from None
 
     async def embed_documents(self, texts: list[str], *, masked: bool = False) -> list[list[float]]:
         """Embed texts to be searched, redacting personal details unless the caller has masked them."""
