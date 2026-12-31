@@ -14,11 +14,13 @@ ArogyaOne is an AI-powered legal assistant designed to empower patients by helpi
 
 ## Tech Stack
 
-- **Mobile app**: Flutter, in `app/` (on another branch, to be merged)
+- **Mobile app**: Flutter, in `app/` (see `app/README.md`)
 - **Legacy web app**: React, Vite, Tailwind CSS, in `frontend/` (not connected to this backend)
 - **Backend**: FastAPI (Python)
 - **Database**: PostgreSQL with pgvector (via Alembic & SQLAlchemy), plus MinIO for files
 - **AI/LLM**: Integrated LLM RAG Pipeline
+
+Picking up the work? Start with [docs/HANDOVER.md](docs/HANDOVER.md).
 
 ## Quickstart
 
@@ -62,7 +64,7 @@ Follow these steps to run the application locally.
 
 ### 2. The legacy web app (optional)
 
-The React app in `frontend/` is legacy and is **not connected** to this backend: it signs in with Clerk, and the backend accepts only Supabase tokens, so its signed-in requests are refused. The Flutter app in `app/` (on another branch, to be merged) replaces it. To look at the old screens:
+The React app in `frontend/` is legacy and is **not connected** to this backend: it signs in with Clerk, and the backend accepts only Supabase tokens, so its signed-in requests are refused. The Flutter app in `app/` replaces it. To look at the old screens:
 
 1. **Install Dependencies:**
    ```bash
