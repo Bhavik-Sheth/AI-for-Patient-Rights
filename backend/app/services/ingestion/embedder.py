@@ -7,7 +7,7 @@ import logging
 from collections.abc import Sequence
 from openai import AsyncOpenAI
 from app.config import settings
-from app.services.redaction import redact
+from app.services.redaction import redact, request_names
 
 logger = logging.getLogger(__name__)
 
@@ -37,7 +37,7 @@ class Embedder:
 
     async def embed_query(self, text: str, names: Sequence[str] = ()) -> list[float]:
         """Embed a search query, with personal details and the given names redacted."""
-        (text,), _ = redact([text], names)
+        (text,), _ = redact([text], [*names, *request_names.get()])
         try:
             return (await asyncio.wait_for(self._embed_with_retry([QUERY_PREFIX + text]), QUERY_TIMEOUT))[0]
         except asyncio.TimeoutError:

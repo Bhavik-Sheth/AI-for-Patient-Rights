@@ -5,9 +5,11 @@ Unknown fields are ignored, except at the top level of a CaseFile, where they ar
 from datetime import date
 from typing import Annotated, Any, Literal, Union
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_serializer
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_serializer, model_validator
 
 Role = Literal["user", "assistant"]
+
+MAX_NAME = 200  # characters; every name becomes a pattern that each model call is searched with
 
 
 class LText(BaseModel):
@@ -166,6 +168,17 @@ class CaseContext(BaseModel):
     claims: list[Claim] = Field([], max_length=30)
     plan: list[PlanStep] = Field([], max_length=30)
     timeline: list[TimelineEvent] = Field([], max_length=20)
+
+    def names(self) -> list[str]:
+        """The names on file: the patient, the user and staff. They are kept from the model."""
+        names = (self.facts.patient_name, self.facts.user_name, *(e.staff_name for e in self.timeline))
+        return [name for name in names if name]
+
+    @model_validator(mode="after")
+    def _names_are_short(self):
+        if any(len(name) > MAX_NAME for name in self.names()):
+            raise ValueError(f"A name is over {MAX_NAME} characters")
+        return self
 
 
 class HistoryItem(BaseModel):
