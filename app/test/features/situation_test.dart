@@ -7,12 +7,14 @@ import 'package:arogyaone/data/models.dart';
 import 'package:arogyaone/features/emergency/emergency_screen.dart';
 import 'package:arogyaone/features/intake/intake_screen.dart';
 import 'package:arogyaone/features/situation/situation_screen.dart';
+import 'package:arogyaone/platform/read_aloud.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 
 import '../data/samples.dart';
+import 'desk_card_test.dart' show FakeReadAloud;
 import 'intake_support.dart';
 
 const typed = 'They will not let my relative leave until we pay';
@@ -675,6 +677,7 @@ void main() {
   testWidgets('the answer offers the card, timer, draft, ladder and steps', (
     tester,
   ) async {
+    readAloud = FakeReadAloud();
     final store = MemoryStore(consent: true);
     final api = FakeAgentApi(delay: Duration.zero);
     await pumpApp(tester, api: api, store: store, location: '/situation');

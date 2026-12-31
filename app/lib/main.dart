@@ -7,6 +7,7 @@ import 'data/agent_api.dart';
 import 'data/auth_service.dart';
 import 'data/case_controller.dart';
 import 'data/case_store.dart';
+import 'data/timers.dart';
 import 'features/account/account.dart';
 
 Future<void> main() async {
@@ -15,6 +16,7 @@ Future<void> main() async {
   if (kIsWeb) SemanticsBinding.instance.ensureSemantics();
   final cases = CaseController(createAgentApi(), await CaseStore.open());
   final account = Account(await createAuthService(), cases);
+  watchTimers(cases);
   runApp(
     CaseScope(
       controller: cases,

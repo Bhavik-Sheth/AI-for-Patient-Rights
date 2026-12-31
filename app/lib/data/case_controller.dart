@@ -100,8 +100,12 @@ class CaseController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void addEvent(TimelineEvent event) {
-    _change(_file.copyWith(timeline: [..._file.timeline, event]));
+  void addEvent(TimelineEvent event) =>
+      change((file) => file.copyWith(timeline: [...file.timeline, event]));
+
+  /// Changes the case without running a turn, and saves it.
+  void change(CaseFile Function(CaseFile file) edit) {
+    _change(edit(_file));
     notifyListeners();
   }
 
