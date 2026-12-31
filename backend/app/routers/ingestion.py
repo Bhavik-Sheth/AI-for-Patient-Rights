@@ -9,7 +9,7 @@ import os
 import tempfile
 import logging
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from app.database import get_db
@@ -31,14 +31,16 @@ ALLOWED_MIMES = {
 
 class FirecrawlIngestRequest(BaseModel):
     url: str
+    state_code: str = Field(min_length=1)
     document_type: Optional[str] = "statute"
 
 
 @router.post("/ingest")
 async def ingest_document(
     file: UploadFile = File(...),
+    source_url: str = Form(..., min_length=1),  # the link cited to the user
+    state_code: str = Form(..., min_length=1),
     source_law: Optional[str] = Form(None),
-    state_code: Optional[str] = Form(None),
     document_type: Optional[str] = Form("statute"),
     db: AsyncSession = Depends(get_db),
     user: UserAuth = Depends(require_admin),
@@ -67,6 +69,7 @@ async def ingest_document(
         filename=file.filename or "document",
         mime_type=file.content_type or "application/pdf",
         metadata_overrides=metadata_overrides,
+        source_url=source_url,
     )
 
     # Clean up temp file after ingestion (fire-and-forget cleanup)
@@ -132,7 +135,8 @@ async def ingest_from_firecrawl(
             file_path=tmp_path,
             filename=request.url,
             mime_type="text/html",
-            metadata_overrides={"document_type": request.document_type},
+            metadata_overrides={"document_type": request.document_type, "state_code": request.state_code},
+            source_url=request.url,
         )
         asyncio.create_task(_cleanup(tmp_path))
         return {"job_id": job_id, "status": "queued", "url": request.url}
