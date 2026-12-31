@@ -1,4 +1,7 @@
 import 'package:arogyaone/app.dart';
+import 'package:arogyaone/data/case_controller.dart';
+import 'package:arogyaone/data/case_store.dart';
+import 'package:arogyaone/data/fake_agent_api.dart';
 import 'package:arogyaone/features/emergency/emergency_screen.dart';
 import 'package:arogyaone/features/emergency/helplines.dart';
 import 'package:arogyaone/features/intake/intake_screen.dart';
@@ -39,8 +42,13 @@ class FakeLauncher extends UrlLauncherPlatform with MockPlatformInterfaceMixin {
 }
 
 Future<void> pumpApp(WidgetTester tester, [String location = '/']) async {
+  // No plugins in tests, so this is a store in memory.
+  final store = (await tester.runAsync(CaseStore.open))!;
   await tester.pumpWidget(
-    ArogyaApp(key: UniqueKey(), initialLocation: location),
+    CaseScope(
+      controller: CaseController(FakeAgentApi(), store),
+      child: ArogyaApp(key: UniqueKey(), initialLocation: location),
+    ),
   );
   await tester.pumpAndSettle();
 }

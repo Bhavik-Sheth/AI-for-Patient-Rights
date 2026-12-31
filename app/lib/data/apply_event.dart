@@ -1,3 +1,4 @@
+import 'draft_edit.dart';
 import 'events.dart';
 import 'models.dart';
 
@@ -62,6 +63,8 @@ CaseFile _removeClaims(CaseFile file, Set<String> ids) {
         if (!card.claimIds.any(ids.contains)) card,
     ],
     drafts: drafts,
+    // The user's copy of a removed draft quotes the same claim.
+    extra: file.withoutDraftEdits(gone).extra,
     actions: [
       for (final action in file.actions)
         if (!ids.contains(action.payload['claim_id']) &&

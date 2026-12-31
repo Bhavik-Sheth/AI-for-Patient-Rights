@@ -10,6 +10,7 @@ import 'package:uuid/uuid.dart';
 import 'agent_api.dart';
 import 'apply_event.dart';
 import 'case_store.dart';
+import 'draft_edit.dart';
 import 'events.dart';
 import 'models.dart';
 
@@ -95,6 +96,12 @@ class CaseController extends ChangeNotifier {
 
   void addEvent(TimelineEvent event) {
     _change(_file.copyWith(timeline: [..._file.timeline, event]));
+    notifyListeners();
+  }
+
+  /// A null [edit] goes back to the agent's draft.
+  void saveDraftEdit(String draftId, DraftEdit? edit) {
+    _change(_file.withDraftEdit(draftId, edit));
     notifyListeners();
   }
 
