@@ -11,11 +11,13 @@ import 'package:arogyaone/platform/read_aloud.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:speech_to_text_platform_interface/speech_to_text_platform_interface.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 
 import '../data/samples.dart';
 import 'desk_card_test.dart' show FakeReadAloud;
 import 'intake_support.dart';
+import 'voice_test.dart' show FakeRecogniser;
 
 const typed = 'They will not let my relative leave until we pay';
 
@@ -638,6 +640,21 @@ void main() {
     expect(api.requests.last.facts.stateCode, 'other');
     await tap(tester, find.text('Another state'));
     expect(api.requests, hasLength(2));
+  });
+
+  testWidgets('the mic on intake writes into the message box', (tester) async {
+    final recogniser = FakeRecogniser();
+    SpeechToTextPlatform.instance = recogniser;
+    await pumpApp(tester, location: '/intake');
+    await tap(tester, find.byTooltip('Speak'));
+    recogniser.hear('a made-up bill', last: true);
+    await settle(tester);
+    expect(textIn(tester, messageBox), 'a made-up bill');
+    await tap(tester, find.byTooltip('Stop listening'));
+    // Lets the recogniser's own timers run out.
+    await tester.pump(const Duration(seconds: 10));
+    // Speaking sends nothing.
+    expect(cases.file.messages, isEmpty);
   });
 
   testWidgets('a long message is cut to 4000 characters', (tester) async {
