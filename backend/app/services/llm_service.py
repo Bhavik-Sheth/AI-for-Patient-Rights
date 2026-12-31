@@ -6,7 +6,7 @@ from collections.abc import AsyncIterator, Sequence
 from openai import AsyncOpenAI
 
 from app.config import settings
-from app.services.redaction import redact, restore, restore_stream
+from app.services.redaction import redact, request_names, restore, restore_stream
 
 logger = logging.getLogger(__name__)
 
@@ -83,6 +83,7 @@ class LLMService:
     def _build_request(messages, system_prompt, json_mode, max_tokens, temperature, names):
         if system_prompt:
             messages = [{"role": "system", "content": system_prompt}, *messages]
+        names = [*names, *request_names.get()]
         # Inside JSON a name with quotes is written escaped, so look for that form too
         escaped = {e: n for n in names if (e := json.dumps(n, ensure_ascii=False)[1:-1]) != n}
         texts, mapping = redact([m["content"] for m in messages], [*names, *escaped])

@@ -1,9 +1,12 @@
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
+from app.agent.limits import BodyLimit
 from app.config import settings
-from app.routers import auth, query, cases, notifications, enforcement, suggested_actions, drafts, attachments, export, ingestion, wiki
+from app.routers import agent, auth, query, cases, notifications, enforcement, suggested_actions, drafts, attachments, export, ingestion, wiki
 from app.services.storage_service import storage_service
 
 @asynccontextmanager
@@ -18,6 +21,15 @@ app = FastAPI(
     lifespan=lifespan
 )
 
+@app.exception_handler(RequestValidationError)
+async def without_submitted_values(request, exc: RequestValidationError):
+    # A validation error otherwise repeats what was sent, which can be patient data
+    errors = [{key: error[key] for key in ("type", "loc", "msg")} for error in exc.errors()]
+    return JSONResponse({"detail": errors}, status_code=422)
+
+# Added before CORS, so that it runs inside it and a 413 still has the CORS header
+app.add_middleware(BodyLimit)
+
 # CORS config
 app.add_middleware(
     CORSMiddleware,
@@ -27,6 +39,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.include_router(agent.router, prefix=f"{settings.API_V1_STR}/agent")
 app.include_router(auth.router, prefix=f"{settings.API_V1_STR}/users", tags=["auth"])
 app.include_router(cases.router, prefix=f"{settings.API_V1_STR}/cases", tags=["cases"])
 app.include_router(query.router, prefix=f"{settings.API_V1_STR}/query", tags=["query"])

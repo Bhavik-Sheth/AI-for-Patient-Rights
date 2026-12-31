@@ -9,7 +9,15 @@ class Settings(BaseSettings):
     # Auth
     SUPABASE_URL: str = ""
     ADMIN_USER_IDS: str = ""  # comma-separated Supabase user ids
-    CORS_ORIGINS: str = "http://localhost:5173,http://127.0.0.1:5173"  # comma-separated
+    # comma-separated; 5173 is the legacy web app, 5555 the Flutter web app
+    CORS_ORIGINS: str = (
+        "http://localhost:5173,http://127.0.0.1:5173,http://localhost:5555,http://127.0.0.1:5555"
+    )
+
+    # POST /agent. Sarvam allows 60 calls a minute, and one turn makes about five
+    AGENT_PER_IP_PER_MINUTE: int = Field(6, gt=0)
+    AGENT_PER_IP_PER_DAY: int = Field(100, gt=0)
+    AGENT_TOTAL_PER_MINUTE: int = Field(10, gt=0)
     
     # DB
     POSTGRES_USER: str = "arogyaone"

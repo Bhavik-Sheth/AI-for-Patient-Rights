@@ -1,6 +1,11 @@
 """Swap personal details for placeholders before text goes to a language model, and back again."""
 import re
 from collections.abc import AsyncIterator, Sequence
+from contextvars import ContextVar
+
+# Names to redact from every model call made while one request is being answered,
+# on top of the names the caller passes
+request_names: ContextVar[tuple[str, ...]] = ContextVar("request_names", default=())
 
 _DEVANAGARI_DIGITS = str.maketrans("०१२३४५६७८९", "0123456789")
 
