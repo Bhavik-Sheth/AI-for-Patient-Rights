@@ -1,0 +1,646 @@
+[
+  {
+    "id": "mh-rules-2021",
+    "file": "mh-rules-2021/mh-rules-2021.pdf",
+    "sha256": "0a5235ebdd87cb543d90e83af855191e38f3ba2e31c00b9464b630f32a8f47a9",
+    "title": "Maharashtra Nursing Homes Registration (Amendment) Rules, 2021",
+    "publisher": "Public Health Department, Government of Maharashtra",
+    "url": "https://amc.gov.in/wp-content/uploads/2024/05/THE-MAHARASHTRA-NURSING-HOMES-REGISTRATION-AMENDMENT-RULES-2021.pdf",
+    "retrieved_on": "2026-12-31",
+    "effective_date": "2021-01-14",
+    "state_code": "MH",
+    "applies_to": [
+      "private",
+      "charitable"
+    ],
+    "document_type": "regulation",
+    "ocr_fixes": {
+      "non- payment ofbills": "non-payment of bills",
+      "(/) Patient has": "(f) Patient has",
+      "Cell.-(1)": "Cell.—(1)",
+      "Officer I Administrative": "Officer / Administrative",
+      "Rs.67 ,700-2,08, 700/-": "Rs.67,700-2,08,700/-"
+    },
+    "passages": [
+      {
+        "ref": "11-B",
+        "heading": "Rule 11-B: grievance redressal cell for patient complaints and hearing time limit",
+        "page": 10,
+        "start": "11-B. Grievances Redressal Cell.",
+        "end": "local supervising authority and grievance redressal cell.",
+        "tags": [
+          "discharge_rights",
+          "medical_records",
+          "billing_transparency",
+          "medical_negligence"
+        ]
+      },
+      {
+        "ref": "11-J",
+        "heading": "Rule 11-J: emergency medical services and basic life support",
+        "page": 12,
+        "start": "11-J. Emergency Medical Services.",
+        "end": "for protecting life in emergency or disaster.",
+        "tags": [
+          "emergency_care",
+          "referral_rights"
+        ]
+      },
+      {
+        "ref": "11-L",
+        "heading": "Rule 11-L: handing over the dead body when the hospital bill is unpaid",
+        "page": 12,
+        "start": "11-L. Handing over of dead body",
+        "end": "non-payment of hospital bill or any other reason.",
+        "tags": [
+          "discharge_rights",
+          "billing_transparency"
+        ]
+      },
+      {
+        "ref": "11-M",
+        "heading": "Rule 11-M: discharge of a patient when bills are unpaid",
+        "page": 12,
+        "start": "11-M. Discharging of patient.",
+        "end": "for non-payment of bills.",
+        "tags": [
+          "discharge_rights",
+          "billing_transparency"
+        ]
+      },
+      {
+        "ref": "11-Q(d)",
+        "heading": "Rule 11-Q Charter of Patients' Rights, admitted patient: writing a complaint in the nursing home's register",
+        "page": 13,
+        "start": "(d) To write complaints",
+        "end": "at reception counter.",
+        "tags": [
+          "discharge_rights",
+          "medical_negligence"
+        ]
+      },
+      {
+        "ref": "11-Q(f)",
+        "heading": "Rule 11-Q Charter of Patients' Rights, admitted patient: second opinion and access to reports",
+        "page": 13,
+        "start": "(f) Patient has the right to seek second opinion.",
+        "end": "to facilitate second opinion.",
+        "tags": [
+          "medical_records",
+          "referral_rights",
+          "informed_consent"
+        ]
+      },
+      {
+        "ref": "11-Q(g)",
+        "heading": "Rule 11-Q Charter of Patients' Rights, admitted patient: access to clinical records and photocopies during admission",
+        "page": 13,
+        "start": "(g) Patients or person authorized by him",
+        "end": "shall be made available on demand.",
+        "tags": [
+          "medical_records"
+        ]
+      },
+      {
+        "ref": "11-Q(h)",
+        "heading": "Rule 11-Q Charter of Patients' Rights, admitted patient: discharge card",
+        "page": 13,
+        "start": "(h) Discharge card should be issued",
+        "end": "advice to patient.",
+        "tags": [
+          "medical_records",
+          "discharge_rights"
+        ]
+      },
+      {
+        "ref": "11-Q(i)",
+        "heading": "Rule 11-Q Charter of Patients' Rights, admitted patient: display of treatment rates and charges",
+        "page": 13,
+        "start": "(i) Details of all types of rates",
+        "end": "specified in Schedule-III.",
+        "tags": [
+          "billing_transparency"
+        ]
+      },
+      {
+        "ref": "11-Q(j)",
+        "heading": "Rule 11-Q Charter of Patients' Rights, admitted patient: responsibility of patient and family to settle the bill",
+        "page": 14,
+        "start": "(j) As per the admission consent",
+        "end": "by the concerned nursing home.",
+        "tags": [
+          "billing_transparency",
+          "discharge_rights"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "mh-act-1949",
+    "file": "mh-act-1949/mh-act-1949.pdf",
+    "sha256": "810ccab729442c275ebc499866f30a69bd04dbdea3f449ad8c97baf91ed42ed1",
+    "title": "The Maharashtra Nursing Homes Registration Act (XV of 1949), text as on 31st December 2025",
+    "publisher": "Government of Maharashtra",
+    "url": "https://cdnbbsr.s3waas.gov.in/s36a4cbdaedcbda0fa8ddc7ea32073c475/uploads/2026/02/202602271721137737.pdf",
+    "retrieved_on": "2026-12-31",
+    "effective_date": null,
+    "state_code": "MH",
+    "applies_to": null,
+    "document_type": "statute",
+    "ocr_fixes": {
+      "the 1[State] Government in this behalf": "the [State] Government in this behalf",
+      "12[(2) “": "[(2) “",
+      "4[Fine]": "[Fine]",
+      "5[or fine]": "[or fine]",
+      "6[five thousand": "[five thousand",
+      "7[fifty rupees]": "[fifty rupees]"
+    },
+    "passages": [
+      {
+        "ref": "2(2)",
+        "heading": "Section 2(2): who the local supervising authority is for a nursing home (municipal corporation, municipal council, cantonment)",
+        "page": 5,
+        "start": "[(2) “local supervising authority” means",
+        "end": "the Health Officer of the concerned Cantonment;",
+        "tags": [
+          "medical_negligence",
+          "discharge_rights"
+        ]
+      },
+      {
+        "ref": "2(2)(iv)",
+        "heading": "Section 2(2)(iv): local supervising authority in other areas",
+        "page": 6,
+        "start": "(iv) in the areas not falling in sub-clauses",
+        "end": "of the concerned Zilla Parishad;]",
+        "tags": [
+          "medical_negligence",
+          "discharge_rights"
+        ]
+      },
+      {
+        "ref": "12",
+        "heading": "Section 12: fine for offences under the nursing homes Act or rules",
+        "page": 8,
+        "start": "12. [Fine] for offences under Act.",
+        "end": "after such conviction.",
+        "tags": [
+          "medical_negligence"
+        ]
+      },
+      {
+        "ref": "18",
+        "heading": "Section 18: nursing homes the Act does not apply to, including government hospitals",
+        "page": 10,
+        "start": "18. Saving.— Nothing",
+        "end": "(IV of 1912).",
+        "tags": [
+          "emergency_care",
+          "discharge_rights"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "nmc-ethics-2002",
+    "file": "nmc-ethics-2002/nmc-ethics-2002.html",
+    "sha256": "e70c7ae69d79391196d4d1b09a05f6711bdde3439cffbd5feb43b3ca3606cec9",
+    "title": "Indian Medical Council (Professional Conduct, Etiquette and Ethics) Regulations, 2002",
+    "publisher": "National Medical Commission",
+    "url": "https://nmc.org.in/page/rules-regulations-rules-regulations-of-erstwhile-mci-code-of-medical-ethics-regulations-2002",
+    "retrieved_on": "2026-12-31",
+    "effective_date": "2002-04-06",
+    "state_code": "ALL",
+    "applies_to": null,
+    "document_type": "regulation",
+    "ocr_fixes": {},
+    "passages": [
+      {
+        "ref": "1.3.2",
+        "heading": "Regulation 1.3.2: time limit to give medical records on request",
+        "page": null,
+        "start": "1.3.2. If any request is made for medical records",
+        "end": "within the period of 72 hours.",
+        "tags": [
+          "medical_records"
+        ]
+      },
+      {
+        "ref": "2.1.1",
+        "heading": "Regulation 2.1.1: doctor's duty to the sick and in an emergency",
+        "page": null,
+        "start": "2.1.1 Though a physician is not bound to treat",
+        "end": "refer the patient to another physician.",
+        "tags": [
+          "emergency_care",
+          "referral_rights"
+        ]
+      },
+      {
+        "ref": "7.2",
+        "heading": "Regulation 7.2: misconduct by a doctor who does not keep or give medical records",
+        "page": null,
+        "start": "The following acts of commission or omission",
+        "end": "as per the regulation 1.3.2.",
+        "tags": [
+          "medical_records",
+          "medical_negligence"
+        ]
+      },
+      {
+        "ref": "8.2",
+        "heading": "Regulation 8.2: complaint of professional misconduct to the Medical Council",
+        "page": null,
+        "start": "8.2 It is made clear that any complaint",
+        "end": "Medical Associations/ Societies/Bodies.",
+        "tags": [
+          "medical_negligence",
+          "medical_records"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "sc-paschim-banga-1996",
+    "file": "sc-paschim-banga-1996/sc-paschim-banga-1996.pdf",
+    "sha256": "dc88e11f5e8c8c9e997346b430c6e64553ec74981d684a7c528c98ba09e35c99",
+    "title": "Paschim Banga Khet Mazdoor Samity v. State of West Bengal, Supreme Court of India, 6 May 1996 (case study)",
+    "publisher": "Supreme Court of India",
+    "url": "https://api.sci.gov.in/jonew/judis/15597.pdf",
+    "retrieved_on": "2026-12-31",
+    "effective_date": "1996-05-06",
+    "state_code": "ALL",
+    "applies_to": [
+      "government"
+    ],
+    "document_type": "case_law",
+    "ocr_fixes": {},
+    "passages": [
+      {
+        "ref": "judgment p.5",
+        "heading": "Case study, Supreme Court 1996: government hospital's duty to give timely emergency treatment",
+        "page": 5,
+        "start": "Article 21 imposes an obligation on the State",
+        "end": "guaranteed under Article 21.",
+        "tags": [
+          "emergency_care",
+          "medical_negligence"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "mh-charity-scheme",
+    "file": "mh-charity-scheme/mh-charity-scheme.pdf",
+    "sha256": "2cacf5907a160ba4a0e6e1d419b6f9770bdde60af56b8e1217eba214843aef86",
+    "title": "Scheme for indigent and weaker section patients under section 41AA, charitable hospitals",
+    "publisher": "Charitable Hospital Helpdesk, Government of Maharashtra",
+    "url": "https://charitymedicalhelpdesk.maharashtra.gov.in/CMS/CMSPDF/Hospital_scheme_document.pdf",
+    "retrieved_on": "2026-12-31",
+    "effective_date": null,
+    "state_code": "MH",
+    "applies_to": [
+      "charitable"
+    ],
+    "document_type": "standard",
+    "ocr_fixes": {},
+    "passages": [
+      {
+        "ref": "clause 2",
+        "heading": "Charitable trust hospital scheme: beds reserved for indigent and weaker section patients",
+        "page": 12,
+        "start": "2. The public Charitable Trust covered by aforesaid clause 1",
+        "end": "section 41AA of the B. P. T. Act.",
+        "tags": [
+          "financial_help"
+        ]
+      },
+      {
+        "ref": "clause 3",
+        "heading": "Charitable trust hospital scheme: emergency admission and deposit",
+        "page": 12,
+        "start": "3. In emergency, the Charitable Hospitals",
+        "end": "admission of emergency patients.",
+        "tags": [
+          "emergency_care",
+          "financial_help",
+          "billing_transparency"
+        ]
+      },
+      {
+        "ref": "clause 8",
+        "heading": "Charitable trust hospital scheme: services given free to indigent and weaker section patients",
+        "page": 13,
+        "start": "8. The Charitable Hospitals shall provide following non billable services",
+        "end": "(I) House Keeping Services.",
+        "tags": [
+          "financial_help",
+          "billing_transparency"
+        ]
+      },
+      {
+        "ref": "clause 9",
+        "heading": "Charitable trust hospital scheme: free treatment and billing for indigent patients within the 10% reserved beds",
+        "page": 13,
+        "start": "9. In case of indigent patients",
+        "end": "admission of indigent patients.",
+        "tags": [
+          "financial_help",
+          "billing_transparency"
+        ]
+      },
+      {
+        "ref": "clause 10",
+        "heading": "Charitable trust hospital scheme: concessional rates for weaker section patients within the 10% reserved beds",
+        "page": 14,
+        "start": "10. In case of weaker section patients",
+        "end": "debited to IPF Account.",
+        "tags": [
+          "financial_help",
+          "billing_transparency"
+        ]
+      },
+      {
+        "ref": "clause 15",
+        "heading": "Charitable trust hospital scheme: admission of indigent and weaker section patients and proof of income",
+        "page": 15,
+        "start": "15. That the charitable hospitals shall admit indigent patients",
+        "end": "(ii) Ration Card/Below Poverty Line Card.",
+        "tags": [
+          "financial_help"
+        ]
+      },
+      {
+        "ref": "clause 17",
+        "heading": "Charitable trust hospital scheme: Monitoring Committee and patient grievances",
+        "page": 16,
+        "start": "17. The Monitoring Committee shall hold its meeting",
+        "end": "to the Charity Commissioner.",
+        "tags": [
+          "financial_help"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "mh-charity-faq",
+    "file": "mh-charity-faq/mh-charity-faq.html",
+    "sha256": "6b4a32482185d6cca7a4eb85edbedfb25fd53918b5fea3322d44655ecd6b5a5b",
+    "title": "Frequently Asked Questions, Charitable Hospital Helpdesk",
+    "publisher": "Charitable Hospital Helpdesk, Government of Maharashtra",
+    "url": "https://charitymedicalhelpdesk.maharashtra.gov.in/Home/FAQs",
+    "retrieved_on": "2026-12-31",
+    "effective_date": null,
+    "state_code": "MH",
+    "applies_to": [
+      "charitable"
+    ],
+    "document_type": "standard",
+    "ocr_fixes": {},
+    "passages": [
+      {
+        "ref": "who",
+        "heading": "Charity hospital scheme FAQ: who is eligible, income limit for free or concessional treatment",
+        "page": null,
+        "start": "What exactly is the Scheme, and for whom is it intended?",
+        "end": "as revised by the government from time to time",
+        "tags": [
+          "financial_help"
+        ]
+      },
+      {
+        "ref": "documents",
+        "heading": "Charity hospital scheme FAQ: documents required",
+        "page": null,
+        "start": "What documents are required to avail the benefits",
+        "end": "Below poverty line card",
+        "tags": [
+          "financial_help"
+        ]
+      },
+      {
+        "ref": "deposit",
+        "heading": "Charity hospital scheme FAQ: deposit at the time of admission",
+        "page": null,
+        "start": "Is it necessary to pay the deposit amount",
+        "end": "pay the Stipulated amount post treatment.",
+        "tags": [
+          "financial_help",
+          "billing_transparency"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "mjpjay-zp",
+    "file": "mjpjay-zp/mjpjay-zp.html",
+    "sha256": "5aadf149227adbbd671cd4f5b27c81ed7359ab7f656982e03c1310e4100c24d0",
+    "title": "Pradhan Mantri Jan Arogya Yojana and Mahatma Jyotirao Phule Jan Arogya Yojana",
+    "publisher": "Zilla Parishad Dharashiv, Government of Maharashtra",
+    "url": "https://zpdharashiv.maharashtra.gov.in/en/scheme/pradhan-mantri-jan-arogya-yojana-and-mahatma-jyotirao-phule-jan-arogya-yojana/",
+    "retrieved_on": "2026-12-31",
+    "effective_date": "2024-07-01",
+    "state_code": "MH",
+    "applies_to": null,
+    "document_type": "standard",
+    "ocr_fixes": {},
+    "passages": [
+      {
+        "ref": "benefits",
+        "heading": "MJPJAY and PM-JAY health scheme: cover amount and cashless treatment for identified diseases",
+        "page": null,
+        "start": "The scheme provides end to end cashless quality medical services",
+        "end": "through intimation by telephone or email.",
+        "tags": [
+          "financial_help",
+          "insurance_claim"
+        ]
+      },
+      {
+        "ref": "beneficiary",
+        "heading": "MJPJAY and PM-JAY health scheme: who is a beneficiary and how to apply",
+        "page": null,
+        "start": "Beneficiary: All ration card holder",
+        "end": "impanel hospital arogya mitra,",
+        "tags": [
+          "financial_help"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ombudsman-2017",
+    "file": "ombudsman-2017/ombudsman-2017.pdf",
+    "sha256": "d98ed7d7a87f3ffa9760eb25446e18505a0d03b5a5a5b7d2590a6531260d36a0",
+    "title": "Insurance Ombudsman Rules, 2017 (as amended till 9 November 2023)",
+    "publisher": "Council for Insurance Ombudsmen",
+    "url": "https://www.cioins.co.in/notification/Insurance%20Ombudsman%20Rules,%202017(%20as%20amended%20till%2009.11.2023).pdf",
+    "retrieved_on": "2026-12-31",
+    "effective_date": null,
+    "state_code": "ALL",
+    "applies_to": null,
+    "document_type": "regulation",
+    "ocr_fixes": {
+      " 1 [": " [",
+      " 2 [": " [",
+      " 3 [": " ["
+    },
+    "passages": [
+      {
+        "ref": "14(1)",
+        "heading": "Insurance Ombudsman Rules: who can complain and to which Ombudsman",
+        "page": 9,
+        "start": "14. Manner in which complaint to be made.",
+        "end": "residence of the complainant is located.",
+        "tags": [
+          "insurance_claim",
+          "insurance_denial"
+        ]
+      },
+      {
+        "ref": "14(3)",
+        "heading": "Insurance Ombudsman Rules: complaint to the insurer first, and time limits for going to the Ombudsman",
+        "page": 9,
+        "start": "(3) No complaint to the Insurance Ombudsman shall lie unless",
+        "end": "fails to furnish reply to the complainant.",
+        "tags": [
+          "insurance_claim",
+          "insurance_denial"
+        ]
+      },
+      {
+        "ref": "14(5)",
+        "heading": "Insurance Ombudsman Rules: no complaint if a court, consumer forum or arbitrator has the same matter",
+        "page": 9,
+        "start": "(5) No complaint before the Insurance Ombudsman",
+        "end": "any court or consumer forum or arbitrator.",
+        "tags": [
+          "insurance_claim",
+          "insurance_denial"
+        ]
+      },
+      {
+        "ref": "17(3)",
+        "heading": "Insurance Ombudsman Rules: award in favour of the complainant",
+        "page": 10,
+        "start": "(3)Where the award is in favour",
+        "end": "if any, from the award:",
+        "tags": [
+          "insurance_claim"
+        ]
+      },
+      {
+        "ref": "17(3) proviso",
+        "heading": "Insurance Ombudsman Rules: limits on compensation in an award",
+        "page": 11,
+        "start": "Provided that the Ombudsman shall,",
+        "end": "(including relevant expenses, if any).",
+        "tags": [
+          "insurance_claim"
+        ]
+      },
+      {
+        "ref": "17(6)",
+        "heading": "Insurance Ombudsman Rules: insurer's time limit to comply with an award",
+        "page": 11,
+        "start": "(6) The insurer [or insurance broker",
+        "end": "complaints management system.]",
+        "tags": [
+          "insurance_claim",
+          "insurance_denial"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "cpa-2019",
+    "file": "cpa-2019/cpa-2019.pdf",
+    "sha256": "0ae7f82ab5b77d50087cd4cd2dd2dbc12755c0bdb31371fdefd042b020d50756",
+    "title": "The Consumer Protection Act, 2019 (No. 35 of 2019)",
+    "publisher": "Gazette of India (copy published by PRS Legislative Research)",
+    "url": "https://prsindia.org/files/bills_acts/bills_parliament/2021/Consumer%20Protection%20Act%202019.pdf",
+    "retrieved_on": "2026-12-31",
+    "effective_date": null,
+    "state_code": "ALL",
+    "applies_to": null,
+    "document_type": "statute",
+    "ocr_fixes": {},
+    "passages": [
+      {
+        "ref": "2(11)",
+        "heading": "Consumer Protection Act section 2(11): meaning of deficiency in a service",
+        "page": 4,
+        "start": "(11) \"deficiency\" means",
+        "end": "by such person to the consumer;",
+        "tags": [
+          "medical_negligence",
+          "insurance_denial"
+        ]
+      },
+      {
+        "ref": "2(42)",
+        "heading": "Consumer Protection Act section 2(42): meaning of service, which does not include services given free of charge",
+        "page": 7,
+        "start": "(42) \"service\" means",
+        "end": "contract of personal service;",
+        "tags": [
+          "medical_negligence",
+          "insurance_denial",
+          "billing_transparency"
+        ]
+      },
+      {
+        "ref": "35(1)",
+        "heading": "Consumer Protection Act section 35(1): who can file a complaint with the District Commission (not for services given free of charge)",
+        "page": 18,
+        "start": "35. (1) A complaint, in relation to any goods",
+        "end": "registered under any law for the time being in force.",
+        "tags": [
+          "medical_negligence",
+          "insurance_denial",
+          "billing_transparency"
+        ]
+      },
+      {
+        "ref": "69",
+        "heading": "Consumer Protection Act section 69: time limit to file a consumer complaint",
+        "page": 28,
+        "start": "69. (1) The District Commission",
+        "end": "records its reasons for condoning such delay.",
+        "tags": [
+          "medical_negligence",
+          "insurance_denial",
+          "billing_transparency"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ombudsman-awards-14",
+    "file": "ombudsman-awards-14/ombudsman-awards-14.pdf",
+    "sha256": "31b8e8ca41b5eccc5c115b8acacea5cf65d9182c9adfaadbab908706945aad94",
+    "title": "Mediclaim awards, book 14: award IO/MUM/A/457/2010-11 dated 18 January 2011 (case study)",
+    "publisher": "Council for Insurance Ombudsmen",
+    "url": "https://www.cioins.co.in/GIC/mediclaim/Mediclaim-Book14.pdf",
+    "retrieved_on": "2026-12-31",
+    "effective_date": "2011-01-18",
+    "state_code": "ALL",
+    "applies_to": null,
+    "document_type": "case_law",
+    "ocr_fixes": {},
+    "passages": [
+      {
+        "ref": "IO/MUM/A/457/2010-11",
+        "heading": "Case study, Mumbai Insurance Ombudsman award: operation theatre charges deducted in proportion to room rent",
+        "page": 293,
+        "start": "Further, no material viz. Rate list",
+        "end": "over and above the settlement already made.",
+        "tags": [
+          "insurance_claim",
+          "insurance_denial",
+          "billing_transparency"
+        ]
+      }
+    ]
+  }
+]

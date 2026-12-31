@@ -65,3 +65,6 @@ tmp/
 # Backend tests and Alembic config are part of the project
 !backend/tests/**/test_*.py
 !backend/alembic.ini
+
+# Official source documents: downloaded, never committed
+backend/sources/files/

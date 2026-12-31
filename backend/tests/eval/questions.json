@@ -1,0 +1,146 @@
+[
+  {
+    "id": 1,
+    "question": "The hospital will not let my father leave until we pay the whole bill. Can they keep him?",
+    "state_code": "MH",
+    "hospital_type": "private",
+    "source": "mh-rules-2021",
+    "ref": "11-M",
+    "must_contain": "No patient shall be detained"
+  },
+  {
+    "id": 2,
+    "question": "My uncle died and the hospital is holding his body until the bill is paid",
+    "state_code": "MH",
+    "hospital_type": "private",
+    "source": "mh-rules-2021",
+    "ref": "11-L",
+    "must_contain": "under no circumstances"
+  },
+  {
+    "id": 3,
+    "question": "It is an emergency and they want money before starting treatment",
+    "state_code": "MH",
+    "hospital_type": "private",
+    "source": "mh-rules-2021",
+    "ref": "11-J",
+    "must_contain": "without considering the financial capability"
+  },
+  {
+    "id": 4,
+    "question": "A charitable trust hospital is asking for a deposit to admit an emergency patient",
+    "state_code": "MH",
+    "hospital_type": "charitable",
+    "source": "mh-charity-scheme",
+    "ref": "clause 3",
+    "must_contain": "shall not ask for any deposit"
+  },
+  {
+    "id": 5,
+    "question": "They refuse to give us photocopies of his case papers while he is admitted",
+    "state_code": "MH",
+    "hospital_type": "private",
+    "source": "mh-rules-2021",
+    "ref": "11-Q(g)",
+    "must_contain": "Photocopy of indoor papers"
+  },
+  {
+    "id": 6,
+    "question": "How many hours does a doctor have to give medical records after we ask?",
+    "state_code": "MH",
+    "hospital_type": null,
+    "source": "nmc-ethics-2002",
+    "ref": "1.3.2",
+    "must_contain": "72 hours"
+  },
+  {
+    "id": 7,
+    "question": "Does the hospital have to display its treatment charges?",
+    "state_code": "MH",
+    "hospital_type": "private",
+    "source": "mh-rules-2021",
+    "ref": "11-Q(i)",
+    "must_contain": "rates for various treatments"
+  },
+  {
+    "id": 8,
+    "question": "We complained while the patient is still under treatment. How soon must there be a hearing?",
+    "state_code": "MH",
+    "hospital_type": "private",
+    "source": "mh-rules-2021",
+    "ref": "11-B",
+    "must_contain": "twenty-four hours"
+  },
+  {
+    "id": 9,
+    "question": "If he is discharged, is the family still responsible for the bill?",
+    "state_code": "MH",
+    "hospital_type": "private",
+    "source": "mh-rules-2021",
+    "ref": "11-Q(j)",
+    "must_contain": "settle the bill"
+  },
+  {
+    "id": 10,
+    "question": "Do the Maharashtra nursing home rules apply to a government hospital?",
+    "state_code": "MH",
+    "hospital_type": "government",
+    "source": "mh-act-1949",
+    "ref": "18",
+    "must_contain": "carried on by Government"
+  },
+  {
+    "id": 11,
+    "question": "A government hospital turned away a seriously ill patient who needed immediate treatment",
+    "state_code": "MH",
+    "hospital_type": "government",
+    "source": "sc-paschim-banga-1996",
+    "ref": "judgment p.5",
+    "must_contain": "timely medical treatment"
+  },
+  {
+    "id": 16,
+    "question": "The insurer has not replied to my complaint. When can I go to the Ombudsman?",
+    "state_code": "MH",
+    "hospital_type": null,
+    "source": "ombudsman-2017",
+    "ref": "14(3)",
+    "must_contain": "one month"
+  },
+  {
+    "id": 17,
+    "question": "Can I complain to the Ombudsman if a consumer forum case is already pending?",
+    "state_code": "MH",
+    "hospital_type": null,
+    "source": "ombudsman-2017",
+    "ref": "14(5)",
+    "must_contain": "consumer forum"
+  },
+  {
+    "id": 18,
+    "question": "What is the time limit to file a consumer complaint?",
+    "state_code": "MH",
+    "hospital_type": null,
+    "source": "cpa-2019",
+    "ref": "69",
+    "must_contain": "two years"
+  },
+  {
+    "id": 19,
+    "question": "What income qualifies for free treatment in a charitable hospital?",
+    "state_code": "MH",
+    "hospital_type": "charitable",
+    "source": "mh-charity-faq",
+    "ref": "who",
+    "must_contain": "1,80,000"
+  },
+  {
+    "id": 20,
+    "question": "The insurer reduced operation theatre charges in proportion to room rent. Has that been overturned?",
+    "state_code": "MH",
+    "hospital_type": null,
+    "source": "ombudsman-awards-14",
+    "ref": "IO/MUM/A/457/2010-11",
+    "must_contain": "no justification in deducting"
+  }
+]
