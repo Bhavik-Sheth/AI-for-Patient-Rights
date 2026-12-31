@@ -26,6 +26,8 @@ final appTheme = ThemeData(
     outlineVariant: outline,
   ),
   scaffoldBackgroundColor: background,
+  // Bundled, so that a browser does not have to fetch a font to show Hindi.
+  fontFamilyFallback: const ['NotoSansDevanagari'],
   materialTapTargetSize: MaterialTapTargetSize.padded,
   appBarTheme: const AppBarThemeData(
     backgroundColor: background,

@@ -44,3 +44,8 @@ flutter:
   generate: true
   assets:
     - assets/fake/
+    - assets/fonts/OFL.txt
+  fonts:
+    - family: NotoSansDevanagari
+      fonts:
+        - asset: assets/fonts/NotoSansDevanagari-VF.ttf
