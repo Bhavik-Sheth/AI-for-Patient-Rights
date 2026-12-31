@@ -98,6 +98,26 @@ class CaseController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// The case [caseId] as it is now: the open one, or a saved one.
+  CaseFile? load(String caseId) =>
+      caseId == _file.caseId ? _file : store.load(caseId);
+
+  /// Saves [file] over the case with its ID. With [open] it becomes the open
+  /// case, and what was on screen about the old one is dropped.
+  void put(CaseFile file, {bool open = false}) {
+    if (open) {
+      cancel();
+      _reset();
+    }
+    if (open || file.caseId == _file.caseId) {
+      _file = file;
+      _keep(store.save(file));
+    } else {
+      _keep(store.save(file, current: false));
+    }
+    notifyListeners();
+  }
+
   /// Puts the tap on the timeline. Doing what [action] says is the screen's job.
   void approve(AgentAction action) => addEvent(
     TimelineEvent(

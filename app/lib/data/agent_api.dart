@@ -11,14 +11,16 @@ abstract class AgentApi {
   Stream<AgentEvent> send(AgentRequest request);
 }
 
+/// Where the backend is: `--dart-define=API_URL`.
+const apiUrl = String.fromEnvironment(
+  'API_URL',
+  defaultValue: 'http://localhost:8000/api/v1',
+);
+
 /// `--dart-define=AGENT=fake|http` and `API_URL`.
 AgentApi createAgentApi() {
   const agent = String.fromEnvironment('AGENT', defaultValue: 'fake');
-  const url = String.fromEnvironment(
-    'API_URL',
-    defaultValue: 'http://localhost:8000/api/v1',
-  );
-  return agent == 'fake' ? FakeAgentApi() : HttpAgentApi(url);
+  return agent == 'fake' ? FakeAgentApi() : HttpAgentApi(apiUrl);
 }
 
 enum AgentFailureKind { offline, rateLimited, consentRequired, cutOff, server }
