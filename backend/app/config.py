@@ -6,8 +6,7 @@ class Settings(BaseSettings):
     API_V1_STR: str = "/api/v1"
     
     # Auth
-    CLERK_SECRET_KEY: str = ""
-    CLERK_PUBLISHABLE_KEY: str = ""
+    SUPABASE_URL: str = ""
     
     # DB
     POSTGRES_USER: str = "nyaya"

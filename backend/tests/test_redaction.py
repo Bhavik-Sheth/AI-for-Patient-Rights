@@ -3,13 +3,14 @@ import pytest
 from app.services.redaction import redact, restore, restore_stream
 
 
-@pytest.mark.parametrize("secret", [
-    "9876543210", "98765 43210", "+91-9876543210", "९८७६५४३२१०",
-    "ramesh@example.com", "1234 5678 9012",
+@pytest.mark.parametrize("secret,placeholder", [
+    ("9876543210", "<PHONE_1>"), ("98765 43210", "<PHONE_1>"), ("+91-9876543210", "<PHONE_1>"),
+    ("९८७६५४३२१०", "<PHONE_1>"), ("ramesh@example.com", "<EMAIL_1>"), ("1234 5678 9012", "<ID_1>"),
 ])
-def test_redacts(secret):
+def test_redacts(secret, placeholder):
     (out,), mapping = redact([f"contact {secret} today"])
-    assert secret not in out and restore(out, mapping) == f"contact {secret} today"
+    assert out == f"contact {placeholder} today"
+    assert restore(out, mapping) == f"contact {secret} today"
 
 
 @pytest.mark.parametrize("secret,text", [
@@ -19,7 +20,8 @@ def test_redacts(secret):
 ])
 def test_redacts_labelled_ids_and_titled_names(secret, text):
     (out,), mapping = redact([text])
-    assert secret not in out and restore(out, mapping) == text
+    assert list(mapping.values()) == [secret]
+    assert out == text.replace(secret, next(iter(mapping))) and restore(out, mapping) == text
 
 
 def test_known_names_any_case():
@@ -45,6 +47,96 @@ def test_mapping_is_shared_across_texts():
 @pytest.mark.parametrize("keep", ["17-12-2026", "₹1,50,000", "Rs 100000", "rule 11-M", "within 24 hours", "call 112"])
 def test_keeps(keep):
     assert redact([keep])[0] == [keep]
+
+
+def _check(text, expected, names=()):
+    (out,), mapping = redact([text], names=names)
+    assert out == expected
+    assert restore(out, mapping) == text
+
+
+@pytest.mark.parametrize("text,expected", [
+    ("९८७६५४३२१०वर कॉल करा", "<PHONE_1>वर कॉल करा"),
+    ("9876543210ला फोन करा", "<PHONE_1>ला फोन करा"),
+    ("1234 5678 9012आहे", "<ID_1>आहे"),
+    ("ramesh@example.comला पाठवा", "<EMAIL_1>ला पाठवा"),
+])
+def test_attached_devanagari_suffix(text, expected):
+    _check(text, expected)
+
+
+def test_known_name_with_attached_suffix():
+    _check("सुनीता पाटीलला दाखल केले", "<NAME_1>ला दाखल केले", names=["सुनीता पाटील"])
+
+
+@pytest.mark.parametrize("text,expected", [
+    ("Policy: P/123456/01/2026", "Policy: <ID_1>"),
+    ("UHID: 445566", "UHID: <ID_1>"),
+    ("UHID 445566", "UHID <ID_1>"),
+    ("Claim # CLM-9921", "Claim # <ID_1>"),
+    ("Policy No. MH 88231", "Policy No. <ID_1>"),
+    ("पॉलिसी क्रमांक P/123456/01/2026", "पॉलिसी क्रमांक <ID_1>"),
+    ("क्लेम नंबर: 445566", "क्लेम नंबर: <ID_1>"),
+    ("पॉलिसी संख्या ४४५५६६", "पॉलिसी संख्या <ID_1>"),
+    ("Claim: 20261234", "Claim: <ID_1>"),
+    ("Claim: MH88231.", "Claim: <ID_1>."),
+    ("क्लेम: MH 88231", "क्लेम: <ID_1>"),
+    # "दिनांक" (date) starts like "दिन" (day) but is not a unit
+    ("क्लेम: P/123456/01/2026 दिनांक 17-12-2026", "क्लेम: <ID_1> दिनांक 17-12-2026"),
+    ("पॉलिसी: MH88231 दिनांक 01-04-2026", "पॉलिसी: <ID_1> दिनांक 01-04-2026"),
+    ("क्लेम: 445566 दिनांक", "क्लेम: <ID_1> दिनांक"),
+    ("Policy: 2026-27/123456", "Policy: <ID_1>"),
+])
+def test_more_policy_and_id_forms(text, expected):
+    _check(text, expected)
+
+
+@pytest.mark.parametrize("keep", [
+    "Claim: Rs 50000", "Claim: Rs.50000", "Claim: 1,50,000", "Policy: 17-12-2026", "Claim: on 5th May",
+    "Claim: 30 days", "TPA: 15 days", "Claim: 24 hours", "Policy: 2 years waiting period",
+    "Claim: 50000 rupees", "क्लेम: 50000", "Claim: 12.5 lakh", "Claim: 2026-12-17", "Claim: 5th May 2026",
+    "Reasons for rejecting the claim:\n1. Pre-existing disease",
+    # 6+ digits or a '/', but followed by a unit or currency word
+    "Claim: 150000 rupees", "Claim: 5000000 rupees", "क्लेम: 150000 रुपये", "Claim: 5/12 months",
+    "Claim: 50000/- only", "Claim:\n445566",
+    # amounts, month-name dates, policy years and date ranges
+    "Claim: 150000/-", "Claim: 45000.00", "TPA: 12500.50", "Claim: 17-Dec-2026",
+    "Policy: 01-Jan-2026 to 31-Dec-2026", "Policy: 2026-27", "Policy: 2026-2027", "Policy: 01/04/2026-31/03/2027",
+    # Devanagari units with attached suffixes
+    "क्लेम: 150000 दिवसांत", "क्लेम: 150000 वर्षांसाठी", "पॉलिसी: 150000 दिनों", "क्लेम: 150000 रुपयांचा",
+])
+def test_labels_do_not_swallow_amounts_or_dates(keep):
+    _check(keep, keep)
+
+
+@pytest.mark.parametrize("text,expected", [
+    ("श्रीमती सुनीता पाटिल भर्ती थीं", "श्रीमती <NAME_1> भर्ती थीं"),
+    ("श्री रमेश", "श्री <NAME_1>"),
+    ("सौ. सुनीता पाटील", "सौ. <NAME_1>"),
+    ("डॉ.मेहता", "डॉ.<NAME_1>"),
+    ("कु. प्रिया जोशी आली", "कु. <NAME_1> आली"),
+    ("सौ रुपये दिले", "सौ रुपये दिले"),
+    ("डॉक्टर आले", "डॉक्टर आले"),
+])
+def test_devanagari_titled_names(text, expected):
+    _check(text, expected)
+
+
+@pytest.mark.parametrize("keep", ["Room 75000\n80000", "Bills:\n5000\n6000\n7000"])
+def test_numbers_are_not_joined_across_lines(keep):
+    _check(keep, keep)
+
+
+def test_known_name_parts():
+    _check("Asha was admitted, Rao family", "<NAME_1> was admitted, <NAME_2> family", names=["Asha Rao"])
+
+
+def test_short_name_parts_are_ignored():
+    _check("Om and Li met Shah", "Om and Li met <NAME_1>", names=["Om Li Shah"])
+
+
+def test_title_does_not_swallow_currency():
+    _check("Dr. Shah Rs 5000", "Dr. <NAME_1> Rs 5000")
 
 
 async def _stream(chunks, mapping):
