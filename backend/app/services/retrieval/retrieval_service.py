@@ -55,7 +55,6 @@ class RetrievalService:
         try:
             # Step 1: Router classification
             router_output = await query_router.classify(query, state_code, names=names)
-            logger.info(f"Query type: {router_output.query_type}, tags: {router_output.topic_tags}")
 
             # Step 2: Embed query
             query_embedding = await embedder.embed_single(query)

@@ -1,4 +1,5 @@
 import asyncio
+import logging
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 from fastapi import HTTPException
@@ -20,6 +21,16 @@ try:
 except Exception:
     weasyprint = None
 
+logger = logging.getLogger(__name__)
+
+
+def data_only_fetcher(url: str):
+    """Let the PDF renderer read inline data: URLs only, never local files or the network."""
+    if not url.startswith("data:"):
+        raise ValueError("PDF export only loads data: URLs")
+    return weasyprint.URLFetcher().fetch(url)
+
+
 class PdfService:
     @staticmethod
     async def export_case(db: AsyncSession, case_id: str, include_flags: dict):
@@ -27,12 +38,14 @@ class PdfService:
         case = result.scalars().first()
         if not case:
             raise HTTPException(status_code=404, detail="Case not found")
+        if not weasyprint:
+            raise HTTPException(status_code=503, detail="PDF export is not available")
 
         template_result = await db.execute(select(PdfTemplate).filter(PdfTemplate.is_active == True).order_by(PdfTemplate.created_at.desc()))
         template_row = template_result.scalars().first()
         template_str = template_row.content if template_row else "<html><body><h1>Case Report: {{ case.name }}</h1></body></html>"
         
-        jinja_template = Template(template_str)
+        jinja_template = Template(template_str, autoescape=True)
         
         # Load relations explicitly because they are lazy by default in async
         from app.models.db.case import QueryLog
@@ -46,7 +59,7 @@ class PdfService:
         draft_ids = include_flags.get("complaint_drafts", [])
         if draft_ids:
             drafts_result = await db.execute(select(ComplaintDraft).filter(
-                ComplaintDraft.id.in_(draft_ids),
+                ComplaintDraft.draft_id.in_(draft_ids),
                 ComplaintDraft.case_id == case_id
             ))
             drafts = drafts_result.scalars().all()
@@ -79,7 +92,8 @@ class PdfService:
                         b64 = base64.b64encode(bytes_data).decode('utf-8')
                         att_data["inline_base64"] = f"data:{att.file_type};base64,{b64}"
                     except Exception as e:
-                        print("Error fetching attachment:", e)
+                        # The message can hold the storage key, which ends in the uploaded filename
+                        logger.warning(f"Could not read attachment {att.id}: {type(e).__name__}")
                 attachments_data.append(att_data)
 
         # Render HTML
@@ -95,16 +109,8 @@ class PdfService:
 
         # WeasyPrint to PDF
         def _render_pdf(html_str):
-            if weasyprint:
-                try:
-                    return weasyprint.HTML(string=html_str).write_pdf()
-                except Exception as e:
-                    print(f"WeasyPrint failed: {e}. Generating fallback PDF.")
-                    return b"%PDF-1.4\n1 0 obj\n<< /Title (Fallback PDF) >>\nendobj\n" + html_str.encode('utf-8')
-            else:
-                print("WeasyPrint not available. Generating fallback PDF.")
-                return b"%PDF-1.4\n1 0 obj\n<< /Title (Fallback PDF) >>\nendobj\n" + html_str.encode('utf-8')
-                
+            return weasyprint.HTML(string=html_str, url_fetcher=data_only_fetcher).write_pdf()
+
         pdf_bytes = await asyncio.to_thread(_render_pdf, html_content)
         
         export_id = str(uuid.uuid4())
