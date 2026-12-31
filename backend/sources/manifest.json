@@ -70,7 +70,7 @@
       },
       {
         "ref": "11-Q(d)",
-        "heading": "Rule 11-Q Charter of Patients' Rights: writing a complaint in the nursing home's register",
+        "heading": "Rule 11-Q Charter of Patients' Rights, admitted patient: writing a complaint in the nursing home's register",
         "page": 13,
         "start": "(d) To write complaints",
         "end": "at reception counter.",
@@ -81,7 +81,7 @@
       },
       {
         "ref": "11-Q(f)",
-        "heading": "Rule 11-Q Charter of Patients' Rights: second opinion and access to reports",
+        "heading": "Rule 11-Q Charter of Patients' Rights, admitted patient: second opinion and access to reports",
         "page": 13,
         "start": "(f) Patient has the right to seek second opinion.",
         "end": "to facilitate second opinion.",
@@ -93,7 +93,7 @@
       },
       {
         "ref": "11-Q(g)",
-        "heading": "Rule 11-Q Charter of Patients' Rights: access to clinical records and photocopies during admission",
+        "heading": "Rule 11-Q Charter of Patients' Rights, admitted patient: access to clinical records and photocopies during admission",
         "page": 13,
         "start": "(g) Patients or person authorized by him",
         "end": "shall be made available on demand.",
@@ -103,7 +103,7 @@
       },
       {
         "ref": "11-Q(h)",
-        "heading": "Rule 11-Q Charter of Patients' Rights: discharge card",
+        "heading": "Rule 11-Q Charter of Patients' Rights, admitted patient: discharge card",
         "page": 13,
         "start": "(h) Discharge card should be issued",
         "end": "advice to patient.",
@@ -114,7 +114,7 @@
       },
       {
         "ref": "11-Q(i)",
-        "heading": "Rule 11-Q Charter of Patients' Rights: display of treatment rates and charges",
+        "heading": "Rule 11-Q Charter of Patients' Rights, admitted patient: display of treatment rates and charges",
         "page": 13,
         "start": "(i) Details of all types of rates",
         "end": "specified in Schedule-III.",
@@ -124,7 +124,7 @@
       },
       {
         "ref": "11-Q(j)",
-        "heading": "Rule 11-Q Charter of Patients' Rights: responsibility of patient and family to settle the bill",
+        "heading": "Rule 11-Q Charter of Patients' Rights, admitted patient: responsibility of patient and family to settle the bill",
         "page": 14,
         "start": "(j) As per the admission consent",
         "end": "by the concerned nursing home.",
@@ -240,7 +240,7 @@
         "ref": "7.2",
         "heading": "Regulation 7.2: misconduct by a doctor who does not keep or give medical records",
         "page": null,
-        "start": "If he/she does not maintain the medical records",
+        "start": "The following acts of commission or omission",
         "end": "as per the regulation 1.3.2.",
         "tags": [
           "medical_records",
@@ -340,7 +340,7 @@
       },
       {
         "ref": "clause 9",
-        "heading": "Charitable trust hospital scheme: free treatment and billing for indigent patients",
+        "heading": "Charitable trust hospital scheme: free treatment and billing for indigent patients within the 10% reserved beds",
         "page": 13,
         "start": "9. In case of indigent patients",
         "end": "admission of indigent patients.",
@@ -351,7 +351,7 @@
       },
       {
         "ref": "clause 10",
-        "heading": "Charitable trust hospital scheme: concessional rates for weaker section patients",
+        "heading": "Charitable trust hospital scheme: concessional rates for weaker section patients within the 10% reserved beds",
         "page": 14,
         "start": "10. In case of weaker section patients",
         "end": "debited to IPF Account.",
@@ -447,9 +447,9 @@
     "passages": [
       {
         "ref": "benefits",
-        "heading": "MJPJAY and PM-JAY health scheme: cover amount and cashless treatment",
+        "heading": "MJPJAY and PM-JAY health scheme: cover amount and cashless treatment for identified diseases",
         "page": null,
-        "start": "Key Features of Integrated Scheme:",
+        "start": "The scheme provides end to end cashless quality medical services",
         "end": "through intimation by telephone or email.",
         "tags": [
           "financial_help",
@@ -476,7 +476,7 @@
     "publisher": "Council for Insurance Ombudsmen",
     "url": "https://www.cioins.co.in/notification/Insurance%20Ombudsman%20Rules,%202017(%20as%20amended%20till%2009.11.2023).pdf",
     "retrieved_on": "2026-12-31",
-    "effective_date": "2023-11-09",
+    "effective_date": null,
     "state_code": "ALL",
     "applies_to": null,
     "document_type": "regulation",
@@ -578,8 +578,20 @@
         ]
       },
       {
+        "ref": "2(42)",
+        "heading": "Consumer Protection Act section 2(42): meaning of service, which does not include services given free of charge",
+        "page": 7,
+        "start": "(42) \"service\" means",
+        "end": "contract of personal service;",
+        "tags": [
+          "medical_negligence",
+          "insurance_denial",
+          "billing_transparency"
+        ]
+      },
+      {
         "ref": "35(1)",
-        "heading": "Consumer Protection Act section 35(1): who can file a complaint with the District Commission",
+        "heading": "Consumer Protection Act section 35(1): who can file a complaint with the District Commission (not for services given free of charge)",
         "page": 18,
         "start": "35. (1) A complaint, in relation to any goods",
         "end": "registered under any law for the time being in force.",
