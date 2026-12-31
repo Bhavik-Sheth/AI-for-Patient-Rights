@@ -3,10 +3,14 @@ import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'app.dart';
+import 'data/agent_api.dart';
+import 'data/case_controller.dart';
+import 'data/case_store.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // Lets browser tools and screen readers see the screen.
   if (kIsWeb) SemanticsBinding.instance.ensureSemantics();
-  runApp(const ArogyaApp());
+  final cases = CaseController(createAgentApi(), await CaseStore.open());
+  runApp(CaseScope(controller: cases, child: const ArogyaApp()));
 }
