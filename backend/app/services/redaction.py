@@ -89,7 +89,8 @@ def redact(texts: Sequence[str], names: Sequence[str] = ()) -> tuple[list[str], 
     # Each known name, and each part of it that is long enough to stand alone
     known = []
     for name in names:
-        parts = name.split()
+        # Matching runs on ASCII digits, so a known number must be written with them too
+        parts = name.translate(_DEVANAGARI_DIGITS).split()
         if parts:
             known.append(r"\s+".join(map(re.escape, parts)))
         known += [re.escape(part) for part in parts if len(part) >= 3]

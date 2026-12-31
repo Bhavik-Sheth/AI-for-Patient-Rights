@@ -94,6 +94,10 @@ class HierarchicalChunker:
         start = 0
         while start < len(all_words):
             end = min(start + self.WINDOW_WORDS, len(all_words))
+            if end == len(all_words):
+                # The rest fits. Aligning it would creep forward a word at a time
+                windows.append(" ".join(all_words[start:]))
+                break
             # Align end to sentence boundary (don't split mid-sentence)
             aligned_end = end
             for s_start in reversed(sentence_starts):
@@ -104,8 +108,6 @@ class HierarchicalChunker:
             window_words = all_words[start:aligned_end if aligned_end > start else end]
             windows.append(" ".join(window_words))
 
-            if aligned_end >= len(all_words):
-                break
             start = max(aligned_end - self.OVERLAP_WORDS, start + 1)
 
         return [w for w in windows if w.strip()]

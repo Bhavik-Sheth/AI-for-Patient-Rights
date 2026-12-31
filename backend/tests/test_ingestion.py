@@ -6,6 +6,7 @@ from sqlalchemy import select, text
 from app.models.db import Chunk, IngestionLog
 from app.services.ingestion import embedder as embedder_module
 from app.services.ingestion import orchestrator
+from app.services.ingestion.chunker import HierarchicalChunker
 from app.services.ingestion.embedder import embedder
 from app.services.llm_service import llm_service
 from app.services.ingestion.parser import ParsedDocument, ParsedSection
@@ -32,14 +33,14 @@ def document(tmp_path, monkeypatch):
 
 
 def embed_returning(monkeypatch, size):
-    async def embed_documents(texts):
+    async def embed_documents(texts, names=()):
         return [[1.0] * size for _ in texts]
 
     monkeypatch.setattr(embedder, "embed_documents", embed_documents)
 
 
 def embed_failing(monkeypatch):
-    async def embed_documents(texts):
+    async def embed_documents(texts, names=()):
         raise embedder_module.EmbeddingError("down")
 
     monkeypatch.setattr(embedder, "embed_documents", embed_documents)
@@ -172,3 +173,80 @@ async def test_embedding_error_never_logs_the_document(db, document, monkeypatch
     assert await statuses(db) == ["failed"]
     assert "Ingestion failed" in caplog.text
     assert "provider rejected" not in caplog.text
+
+
+# --- chunks that start partway into a title, label or number -------------------
+
+# Words that mark a value, the value and what follows it, and what must never be sent
+CASES = {
+    "title": ("Dr", "Asha Rao saw the patient", ["Asha", "Rao"]),
+    "title with a full stop": ("Mrs.", "Sunita Patil saw the patient", ["Sunita", "Patil"]),
+    "label": ("policy no", "HX4417829 was refused", ["HX4417829"]),
+    "phone": ("call 98765", "43210 was not answered", ["98765", "43210"]),
+    "Devanagari phone": ("call ९८७६५", "४३२१० was not answered", ["९८७६५", "४३२१०"]),
+}
+
+
+def long_section(before, rest):
+    """Longer than one window, with the second window starting at the first word of `rest`."""
+    words = ["law"] * (310 - len(before.split())) + before.split() + rest.split()
+    words += ["law"] * (359 - len(words)) + ["law."]  # the first window ends here, at word 360
+    words += ["Law"] + ["law"] * 99
+    return " ".join(words)
+
+
+def ingesting(monkeypatch, sections, summary):
+    """Fake the parser, the summaries and the embeddings client; return what gets embedded."""
+    sent = []
+
+    async def complete(messages, system_prompt="", *, json_mode=False, **kwargs):
+        return "{}" if json_mode else summary
+
+    async def create(*, model, input):
+        sent.extend(input)
+        data = [SimpleNamespace(index=i, embedding=[1.0] * 768) for i in range(len(input))]
+        return SimpleNamespace(data=data)
+
+    monkeypatch.setattr(orchestrator.parser, "parse", lambda *a: ParsedDocument(sections=sections))
+    monkeypatch.setattr(llm_service, "complete", complete)
+    monkeypatch.setattr(embedder.client.embeddings, "create", create)
+    return sent
+
+
+def test_the_last_window_takes_all_the_rest():
+    window = HierarchicalChunker()._sliding_window
+
+    assert window("A patient may leave. The bill can wait.") == ["A patient may leave. The bill can wait."]
+    text = long_section("Dr", "Asha Rao saw the patient")
+    first, second = window(text)
+    assert second.startswith("Asha Rao") and text.endswith(second)
+
+
+@pytest.mark.parametrize("long", [False, True], ids=["short", "long"])
+@pytest.mark.parametrize("before,rest,values", CASES.values(), ids=CASES)
+async def test_no_chunk_sends_a_value_found_on_its_section(db, document, monkeypatch, before, rest, values, long):
+    written = long_section(before, rest) if long else f"{before} {rest}. The family left."
+    windows = HierarchicalChunker()._sliding_window(written)
+    if long:
+        assert windows[1].startswith(rest)  # cut off from the words that mark the value
+    # A summary repeats the value on its own
+    sent = ingesting(monkeypatch, [ParsedSection(heading="Discharge", text=written)], f"Summary: {rest}.")
+
+    await ingest(db, document)
+
+    assert len(sent) == 2 + len(windows)
+    assert [value for value in values if any(value in text for text in sent)] == []
+    stored = [c.chunk_text for c in await chunks(db) if c.chunk_level == 3]
+    assert sorted(stored) == sorted(f"[Discharge] {w}" for w in windows)
+
+
+async def test_a_value_is_masked_in_other_sections_and_across_lines(db, document, monkeypatch):
+    sections = [
+        ParsedSection(heading="Facts", text="The family wrote to Dr\nAsha Rao."),
+        ParsedSection(heading="Rao", text="Rao did not reply."),
+    ]
+    sent = ingesting(monkeypatch, sections, "A summary.")
+
+    await ingest(db, document)
+
+    assert not any("Asha" in text or "Rao" in text for text in sent)

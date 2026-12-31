@@ -16,6 +16,7 @@ from app.services.ingestion.metadata_extractor import metadata_extractor
 from app.services.ingestion.embedder import embedder
 from app.services.ingestion.indexer import indexer
 from app.services.ingestion.graph_builder import graph_builder
+from app.services.redaction import redact
 
 logger = logging.getLogger(__name__)
 
@@ -86,7 +87,7 @@ class IngestionOrchestrator:
                 + [c["summary"] for c in hierarchical.l2_chunks]
                 + [c["text"] for c in l3_with_meta]
             )
-            embeddings = await embedder.embed_documents(all_texts)
+            embeddings = await embedder.embed_documents(all_texts, names=self._personal_values(sections))
 
             # Step 7: Build chunk records
             chunks_to_index = []
@@ -182,6 +183,16 @@ class IngestionOrchestrator:
                 meta = await metadata_extractor.extract_metadata(chunk["text"])
                 return {**chunk, "metadata": meta}
         return await asyncio.gather(*[bounded(c) for c in l3_chunks])
+
+    @staticmethod
+    def _personal_values(sections: list[dict]) -> list[str]:
+        """
+        Personal details found on whole sections. A chunk or summary can carry one
+        without the title or label that redaction recognises it by.
+        """
+        # Words joined as the chunker joins them, so a value broken over two lines is found
+        texts = [" ".join((s[key] or "").split()) for s in sections for key in ("heading", "text")]
+        return list(redact(texts)[1].values())
 
     @staticmethod
     def _sha256(file_path: str) -> str:
