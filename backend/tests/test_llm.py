@@ -16,7 +16,6 @@ from app.services.ingestion import graph_builder, metadata_extractor
 from app.services.llm_service import llm_service
 from app.services.query_pipeline import QueryPipeline
 from app.services.retrieval import crag, router
-from app.services.retrieval.coarse_retriever import coarse_retriever
 from app.services.retrieval.retrieval_service import RetrievalResult, retrieval_service
 from app.services.retrieval.triple_path import ScoredChunk, dense_retriever, sparse_retriever
 from app.services.retrieval.wiki_retriever import WikiEntry, wiki_retriever
@@ -313,7 +312,6 @@ async def test_owner_name_never_leaves_during_retrieval(db, monkeypatch, fake_cr
         return SimpleNamespace(data=[SimpleNamespace(index=0, embedding=[0.0] * 768)])
 
     monkeypatch.setattr(embedder.client.embeddings, "create", create_embedding)
-    monkeypatch.setattr(coarse_retriever, "shortlist", returns([]))
     monkeypatch.setattr(sparse_retriever, "retrieve", returns([chunk]))
     monkeypatch.setattr(dense_retriever, "retrieve_dense", returns([]))
     monkeypatch.setattr(dense_retriever, "retrieve_metadata_filtered", returns([]))

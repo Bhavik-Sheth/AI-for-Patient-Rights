@@ -29,6 +29,7 @@ class QueryPipeline:
             state_code=request.state_code,
             db=db,
             names=names,
+            hospital_type=request.user_context.hospital_type if request.user_context else None,
         )
 
         chunks = retrieval_result.chunks
@@ -104,9 +105,13 @@ class QueryPipeline:
                     "chunk_id": c.chunk_id,
                     "source_law": c.source_law,
                     "section_ref": c.section_ref,
+                    "quote": c.quote,
+                    "url": c.url,
+                    "title": c.source_title,
+                    "page": c.page,
                 }
                 for c in chunks
-                if c.source_law
+                if c.url
             ]
 
             wiki_entry_ids = [w.entry_id for w in wiki_entries]
