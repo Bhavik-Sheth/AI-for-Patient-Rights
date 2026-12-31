@@ -1,13 +1,10 @@
 import json
-import logging
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 from sqlalchemy.orm import selectinload
 from sqlalchemy import null
 from datetime import datetime, timezone, timedelta
-import redis.asyncio as redis
 
-from app.config import settings
 from app.models.db.enforcement_pathway import EnforcementPathway
 from app.models.db.enforcement_step import EnforcementStep
 from app.models.db.enforcement_authority import EnforcementAuthority
@@ -18,31 +15,10 @@ from app.models.schemas.enforcement import (
     LegalBasisSchema, ContactInfoSchema
 )
 
-logger = logging.getLogger(__name__)
-
-# Initialize Redis client
-redis_client = redis.Redis(host=settings.REDIS_HOST, port=settings.REDIS_PORT, decode_responses=True)
-
 class EnforcementService:
     @staticmethod
     async def resolve_pathway(db: AsyncSession, grievance_type: str, state_code: str) -> EnforcementPathway | None:
-        cache_key = f"pathway:{grievance_type}:{state_code}"
-        
-        # 1. Try Redis cache
-        try:
-            cached_data = await redis_client.get(cache_key)
-            if cached_data:
-                logger.info(f"Pathway cache hit for {cache_key}")
-                # Note: For full hydration we'd parse JSON back to objects,
-                # but to ensure we have attached SQLAlchemy instances, we just use the cache 
-                # as a quick check. For simplicity in Phase 2, we will query DB and cache the serialized response later.
-                # Actually, the spec says "Check Redis... Cache miss -> query DB".
-                # For DB objects, it's safer to query DB if we need SQLAlchemy models. Let's stick to DB query for now,
-                # or just query DB and serialize.
-        except Exception as e:
-            logger.warning(f"Redis cache error: {e}")
-
-        # 2. Query DB: State-specific first
+        # 1. Query DB: State-specific first
         query = select(EnforcementPathway).options(
             selectinload(EnforcementPathway.steps).selectinload(EnforcementStep.authority)
         ).filter(
@@ -52,7 +28,7 @@ class EnforcementService:
         result = await db.execute(query)
         pathway = result.scalars().first()
 
-        # 3. Fallback to National
+        # 2. Fallback to National
         if not pathway:
             query = select(EnforcementPathway).options(
                 selectinload(EnforcementPathway.steps).selectinload(EnforcementStep.authority)

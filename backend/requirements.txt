@@ -2,19 +2,17 @@ fastapi
 uvicorn
 pydantic
 pydantic-settings
-sqlalchemy
+sqlalchemy[asyncio]
 asyncpg
 alembic
 python-dotenv
 openai
-redis
 python-multipart
 httpx
 pyjwt
 cryptography
 
 # Phase 5 — RAG pipeline
-qdrant-client[async]
 pgvector
 langgraph
 langchain-core
@@ -24,7 +22,7 @@ docling
 firecrawl-py
 
 # WeasyPrint (Phase 4 PDF export)
-weasyprint
+weasyprint>=68
 minio
 
 # Imported by the app

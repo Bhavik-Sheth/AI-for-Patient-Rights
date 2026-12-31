@@ -1,3 +1,4 @@
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
@@ -12,31 +13,27 @@ class Settings(BaseSettings):
     
     # DB
     POSTGRES_USER: str = "arogyaone"
-    POSTGRES_PASSWORD: str = "arogyaone_dev"
+    POSTGRES_PASSWORD: str = Field("", repr=False)
     POSTGRES_DB: str = "arogyaone"
     POSTGRES_HOST: str = "localhost"
     POSTGRES_PORT: int = 5432
-    
-    # Redis
-    REDIS_HOST: str = "localhost"
-    REDIS_PORT: int = 6379
-    
+
     # LLM
-    SARVAM_API_KEY: str = ""
+    SARVAM_API_KEY: str = Field("", repr=False)
     SARVAM_BASE_URL: str = "https://api.sarvam.ai/v2"
     SARVAM_MODEL: str = "sarvam-105b"
     SARVAM_EMBEDDING_MODEL: str = "embeddinggemma-2"
     
     # MinIO
     MINIO_ENDPOINT: str = "localhost:9000"
-    MINIO_ACCESS_KEY: str = "minioadmin"
-    MINIO_SECRET_KEY: str = "minioadmin"
+    MINIO_ACCESS_KEY: str = Field("minioadmin", repr=False)
+    MINIO_SECRET_KEY: str = Field("minioadmin", repr=False)
     MINIO_USE_SSL: bool = False
     MINIO_ATTACHMENTS_BUCKET: str = "arogyaone-attachments"
     MINIO_EXPORTS_BUCKET: str = "arogyaone-exports"
 
     # Phase 5 — Firecrawl
-    FIRECRAWL_API_KEY: str = ""
+    FIRECRAWL_API_KEY: str = Field("", repr=False)
     FIRECRAWL_WHITELIST: str = "indiankanoon.org,mohfw.gov.in,nmc.org.in,irdai.gov.in,consumeraffairs.nic.in,edaakhil.nic.in"
 
     # Phase 5 — CRAG Thresholds
