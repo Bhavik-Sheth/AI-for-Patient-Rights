@@ -16,7 +16,7 @@ ArogyaOne is an AI-powered legal assistant designed to empower patients by helpi
 
 - **Frontend**: React, Vite, Tailwind CSS
 - **Backend**: FastAPI (Python)
-- **Database**: PostgreSQL with pgvector (via Alembic & SQLAlchemy), plus Redis, MinIO and Qdrant
+- **Database**: PostgreSQL with pgvector (via Alembic & SQLAlchemy), plus MinIO for files
 - **AI/LLM**: Integrated LLM RAG Pipeline
 
 ## Quickstart
@@ -33,13 +33,17 @@ Follow these steps to run the application locally.
    source venv/bin/activate  # On Windows use `venv\Scripts\activate`
    pip install -r requirements.txt
    ```
-3. **Start the services** (needs Docker). First copy `.env.example` to `.env` if you don't have one, and fill it in.
+3. **Start the services** (needs Docker). First copy `.env.example` to `.env` if you don't have one, and fill it in; `POSTGRES_PASSWORD`, `MINIO_ACCESS_KEY` and `MINIO_SECRET_KEY` must be set.
    ```bash
-   docker compose up -d postgres redis minio qdrant
+   docker compose up -d postgres minio
    ```
-4. **Database Migration:**
+4. **Database migration and seed data:**
    ```bash
    alembic upgrade head
+   python seeds/seed_prompts.py
+   python seeds/seed_templates.py
+   python seeds/seed_enforcement.py
+   python seeds/seed_pdf_templates.py
    ```
 5. **Run the API:**
    ```bash

@@ -5,7 +5,7 @@ from app.models.db.base import Base
 class UserProfile(Base):
     __tablename__ = "user_profiles"
 
-    user_id = Column(String, primary_key=True, index=True) # Clerk user ID
+    user_id = Column(String, primary_key=True, index=True) # Supabase user ID
     full_name = Column(String, nullable=True)
     age = Column(Integer, nullable=True)
     email = Column(String, nullable=True)

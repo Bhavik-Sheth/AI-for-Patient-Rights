@@ -3,21 +3,17 @@ import logging
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 from jinja2 import Environment, BaseLoader, TemplateSyntaxError, meta
-import redis.asyncio as redis
 
-from app.config import settings
 from app.models.db.complaint_template import ComplaintTemplate
 from app.models.db.case import Case
 from app.models.db.user_profile import UserProfile
 from app.services.llm_service import LLMUnavailable, llm_service
 
 logger = logging.getLogger(__name__)
-redis_client = redis.Redis(host=settings.REDIS_HOST, port=settings.REDIS_PORT, decode_responses=True)
 
 class TemplateService:
     @staticmethod
     async def get_template(db: AsyncSession, template_id: str) -> ComplaintTemplate | None:
-        # Cache logic could be added here similar to EnforcementService
         query = select(ComplaintTemplate).filter(
             ComplaintTemplate.template_id == template_id,
             ComplaintTemplate.is_active == True
