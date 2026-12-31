@@ -231,6 +231,34 @@ void main() {
     expect(launcher.launched, ['tel:112']);
   });
 
+  testWidgets('a typed incident time is sent with its offset', (tester) async {
+    for (final (words, sent) in [
+      ('2026-12-31 10:30', DateTime(2026, 12, 31, 10, 30)),
+      ('2026-12-31T10:30:00+05:30', DateTime.utc(2026, 12, 31, 5)),
+      // No time of day was given, so none is made up.
+      ('2026-12-31', null),
+    ]) {
+      final api = LinesApi([
+        [question('when', 'incident_at'), needsAnswer],
+        [complete],
+      ]);
+      await tester.pumpWidget(const SizedBox());
+      await pumpApp(tester, api: api, location: '/intake');
+      await tester.enterText(messageBox, typed);
+      await tap(tester, send);
+      await tester.enterText(find.byKey(const Key('answer-when')), words);
+      await tap(tester, find.byKey(const Key('submit-answers')));
+
+      final request = api.requests.last;
+      expect(
+        request.facts.incidentAt,
+        sent?.toUtc().toIso8601String(),
+        reason: words,
+      );
+      if (sent == null) expect(request.message, contains(words));
+    }
+  });
+
   testWidgets('each quick button sets its situation', (tester) async {
     for (final (label, situation) in [
       ('Held over a bill', 'discharge_held'),

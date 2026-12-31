@@ -59,7 +59,12 @@ class _QuestionFormState extends State<QuestionForm> {
       case 'threatened' || 'situation':
         return null;
       case 'incident_at':
-        return DateTime.tryParse(typed) == null ? null : typed;
+        // The contract wants the offset, so the time goes in UTC. A date with
+        // no time of day is left as words.
+        final time = DateTime.tryParse(typed);
+        return time == null || !typed.contains(':')
+            ? null
+            : time.toUtc().toIso8601String();
       case 'bill_amount':
         final digits = typed.replaceAll(
           RegExp(r'₹|rs\.?|inr|/-|,|\s', caseSensitive: false),
