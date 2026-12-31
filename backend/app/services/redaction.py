@@ -119,6 +119,8 @@ def redact(texts: Sequence[str], names: Sequence[str] = ()) -> tuple[list[str], 
     for text in texts:
         # Same length as the original, so match positions carry over
         normalized = text.translate(_DEVANAGARI_DIGITS)
+        # Non-breaking and thin spaces count as ordinary ones
+        normalized = re.sub(r"[^\S\r\n]", " ", normalized)
         spans = [
             (*match.span("v"), kind)
             for kind, pattern in patterns

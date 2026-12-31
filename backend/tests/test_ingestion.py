@@ -245,6 +245,10 @@ async def test_no_chunk_sends_a_value_found_on_its_section(db, document, monkeyp
 
 # A section as parsed, and the passage that should be embedded for it
 KEPT_WORDS = {
+    "non-breaking spaces": (
+        "Seen by Dr.\xa0Asha\xa0Rao today.",
+        "Seen by Dr. <NAME_1> <NAME_1> today.",
+    ),
     "the next line": (
         "Signed by Dr. Rao\nThe Hospital shall keep records. The hospital may charge.",
         "Signed by Dr. <NAME_1> The Hospital shall keep records. The hospital may charge.",
