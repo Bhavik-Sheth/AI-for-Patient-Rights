@@ -119,6 +119,40 @@ def test_labels_do_not_swallow_amounts_or_dates(keep):
 
 
 @pytest.mark.parametrize("text,expected", [
+    ("policy HDFC12345678 was rejected", "policy <ID_1> was rejected"),
+    ("my policy P/12345/01/2026 lapsed", "my policy <ID_1> lapsed"),
+    ("policy 1234567890123 rejected", "policy <ID_1> rejected"),
+    ("claim CLM-2026-88231 denied", "claim <ID_1> denied"),
+    ("Policy HDFC-ERGO no. 2828100456", "Policy HDFC-ERGO no. <ID_1>"),
+    ("Policy HDFC ERGO number is MH 88231", "Policy HDFC ERGO number is <ID_1>"),
+    ("पॉलिसी HDFC12345678 नाकारली", "पॉलिसी <ID_1> नाकारली"),
+    ("claim 12345678 Rs 50000", "claim <ID_1> Rs 50000"),
+    ("policy 12345678CR99 lapsed", "policy <ID_1> lapsed"),
+])
+def test_ids_in_ordinary_wording(text, expected):
+    _check(text, expected)
+
+
+@pytest.mark.parametrize("keep", [
+    "claim Rs 50000", "claim Rs.50000", "claim 1,50,000", "claim 50000 was cut", "claim 15000000 rupees",
+    "claim 150000rupees", "claim 50000INR", "claim 15000000/- only", "claim 150000.00", "claim 17-12-2026",
+    "policy 17-Dec-2026", "policy Dec-2026", "policy FY2026-27", "policy 2026-2027", "policy 01/04/2026-31/03/2027",
+    "policy 2 years old", "claim 30 days late", "policy has no 30 day limit", "policy has no 24 month limit",
+    "claim within 30 days", "क्लेम 15000000 रुपये",
+])
+def test_ordinary_wording_keeps_amounts_dates_and_units(keep):
+    _check(keep, keep)
+
+
+@pytest.mark.parametrize("phone", [
+    "987-654-3210", "987 654 3210", "+91 987-654-3210", "022-26543210", "022 2654 3210", "0253-2345678",
+    "02112-234567", "+91-22-26543210",
+])
+def test_more_phone_forms(phone):
+    _check(f"contact {phone} today", "contact <PHONE_1> today")
+
+
+@pytest.mark.parametrize("text,expected", [
     ("श्रीमती सुनीता पाटिल भर्ती थीं", "श्रीमती <NAME_1> भर्ती थीं"),
     ("श्री रमेश", "श्री <NAME_1>"),
     ("सौ. सुनीता पाटील", "सौ. <NAME_1>"),
@@ -186,6 +220,16 @@ def test_long_filler_runs_are_fast(head, length, filler):
     start = time.perf_counter()
     _check(text, text)
     assert time.perf_counter() - start < 1.5
+
+
+@pytest.mark.parametrize("unit", [
+    "a", "a.", "a@", "UHID-", "policyno-", "claim ", "claim a ", "claim a-", "claim:", "claim 1/", "Dr. ", "1-", "022-", "1 ",
+])
+def test_long_repeated_input_is_fast(unit):
+    text = (unit * 40000)[:40000]
+    start = time.perf_counter()
+    redact([text])
+    assert time.perf_counter() - start < 3
 
 
 def test_known_name_parts():
