@@ -132,11 +132,20 @@ class CaseStore {
     return json == null ? null : CaseFile.fromJson(json);
   }
 
-  /// Saves [file] and makes it the current case.
-  Future<void> save(CaseFile file) async {
+  /// The saved case [caseId], or null.
+  CaseFile? load(String caseId) {
+    final json = _json('$_casePrefix$caseId');
+    return json == null ? null : CaseFile.fromJson(json);
+  }
+
+  /// Saves [file] and, unless [current] is false, makes it the current case.
+  Future<void> save(CaseFile file, {bool current = true}) async {
     final json = file.toJson();
     final id = json['case_id'] as String;
-    await _box.putAll({'$_casePrefix$id': jsonEncode(json), _current: id});
+    await _box.putAll({
+      '$_casePrefix$id': jsonEncode(json),
+      if (current) _current: id,
+    });
   }
 
   /// Newest first.

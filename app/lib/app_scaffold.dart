@@ -1,6 +1,7 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'features/account/account.dart';
 import 'l10n/app_localizations.dart';
 
 /// Same default as the agent client: no `--dart-define` means the fake.
@@ -43,6 +44,19 @@ class AppScaffold extends StatelessWidget {
             : null,
         title: Text(title),
         actions: [
+          // Sign-in is offered from the Case tab only.
+          if (tab == 1)
+            IconButton(
+              key: const Key('account-button'),
+              tooltip: l10n.accountTitle,
+              icon: Badge(
+                isLabelVisible:
+                    AccountScope.maybeOf(context)?.conflicts.isNotEmpty ??
+                    false,
+                child: const Icon(Icons.account_circle_outlined),
+              ),
+              onPressed: () => router.push('/account'),
+            ),
           Padding(
             padding: const EdgeInsets.only(right: 8),
             child: FilledButton.icon(
