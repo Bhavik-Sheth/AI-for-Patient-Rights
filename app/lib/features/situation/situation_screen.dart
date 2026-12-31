@@ -5,7 +5,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../app_scaffold.dart';
 import '../../data/case_controller.dart';
 import '../../data/models.dart';
+import '../../data/timers.dart';
 import '../../l10n/app_localizations.dart';
+import '../case/timer_start.dart';
 import '../emergency/helplines.dart';
 import '../intake/question_form.dart';
 import '../intake/turn_widgets.dart';
@@ -247,11 +249,15 @@ class _SituationScreenState extends State<SituationScreen> with UnsentText {
     final label = action.label.of(cases.language);
     switch (action.type) {
       case 'start_timer':
-        // The case screen asks when to start from; nothing starts here.
+        // Once it has a timer, the case screen shows it.
+        if (timerHours(action) == null || hasTimer(cases.file, action.id)) {
+          return null;
+        }
+        // Asks when to start from, and records the approval itself.
         return _Wide(
           icon: Icons.timer,
           label: label,
-          onPressed: () => context.go('/case'),
+          onPressed: () => askAndStartTimer(context, action),
         );
       case 'call':
         final phone = action.payload['phone'];

@@ -7,6 +7,7 @@ import 'package:arogyaone/data/models.dart';
 import 'package:arogyaone/features/emergency/emergency_screen.dart';
 import 'package:arogyaone/features/intake/intake_screen.dart';
 import 'package:arogyaone/features/situation/situation_screen.dart';
+import 'package:arogyaone/platform/notifier.dart';
 import 'package:arogyaone/platform/read_aloud.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -16,6 +17,7 @@ import 'package:url_launcher_platform_interface/url_launcher_platform_interface.
 
 import '../data/samples.dart';
 import 'desk_card_test.dart' show FakeReadAloud;
+import 'fake_notifier.dart';
 import 'intake_support.dart';
 import 'voice_test.dart' show FakeRecogniser;
 
@@ -709,7 +711,6 @@ void main() {
 
     for (final (label, location) in [
       ('Show at the desk', '/desk-card/d1'),
-      ('Start the 24-hour timer', '/case'),
       ('Read the complaint draft', '/draft/f1'),
       ('Where to complain', '/ladder'),
     ]) {
@@ -725,6 +726,15 @@ void main() {
     // Looking is not approving.
     expect(cases.file.timeline, isEmpty);
     expect(cases.file.timers, isEmpty);
+
+    // The timer asks when to start, starts once and logs one approval.
+    notifier = FakeNotifier();
+    await tap(tester, find.text('Start the 24-hour timer'));
+    expect(cases.file.timers, isEmpty);
+    await tap(tester, find.text('Just now'));
+    expect(cases.file.timers.single.state, 'running');
+    expect(cases.file.timeline.single.type, 'approval');
+    expect(find.text('Start the 24-hour timer'), findsNothing);
 
     await tap(tester, find.text('How I worked this out'));
     await reveal(
