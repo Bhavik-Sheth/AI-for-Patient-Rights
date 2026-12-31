@@ -21,11 +21,15 @@ class QueryPipeline:
         case_id: str,
         db: AsyncSession,
     ):
+        # The owner's name is redacted from everything sent out, retrieval included
+        names = await CaseService.get_owner_names(db, case_id)
+
         # 1. Full Phase 5 retrieval pipeline
         retrieval_result = await retrieval_service.retrieve_full(
             query=request.query,
             state_code=request.state_code,
             db=db,
+            names=names,
         )
 
         chunks = retrieval_result.chunks
@@ -53,8 +57,8 @@ class QueryPipeline:
 
         system_prompt = base_prompt.format(
             state_code=request.state_code or "India",
-            chunks=json.dumps(context_chunks),
-            wiki_entries=json.dumps(wiki_context),
+            chunks=json.dumps(context_chunks, ensure_ascii=False),
+            wiki_entries=json.dumps(wiki_context, ensure_ascii=False),
             query=request.query,
         )
 
@@ -73,7 +77,6 @@ class QueryPipeline:
 
         # 5. Stream LLM response
         full_response_text = ""
-        names = await CaseService.get_owner_names(db, case_id)
         try:
             async for chunk in llm_service.complete_stream(messages, system_prompt, names=names):
                 full_response_text += chunk
@@ -144,7 +147,7 @@ class QueryPipeline:
             if chunks and mean_confidence >= 0.5:
                 synthesis = parsed_response.get("legal_basis", [])
                 if synthesis:
-                    synthesis_text = json.dumps(synthesis)
+                    synthesis_text = json.dumps(synthesis, ensure_ascii=False)
                     await wiki_service.maybe_write(
                         db=db,
                         title=f"Query synthesis: {request.query[:80]}",
@@ -155,7 +158,10 @@ class QueryPipeline:
                     )
 
         except json.JSONDecodeError as e:
-            logger.error(f"Failed to parse LLM output: {e}\nRaw: {full_response_text[:500]}")
+            # Never log the reply itself: it holds the restored personal details
+            logger.error(
+                f"Failed to parse LLM output at position {e.pos}, reply length {len(full_response_text)}"
+            )
             query_log = QueryLog(
                 case_id=case_id,
                 user_query=request.query,

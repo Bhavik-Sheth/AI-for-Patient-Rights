@@ -7,6 +7,7 @@ Flow:
 """
 import asyncio
 import logging
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.services.ingestion.embedder import embedder
@@ -48,11 +49,12 @@ class RetrievalService:
         query: str,
         state_code: str | None,
         db: AsyncSession,
+        names: Sequence[str] = (),
     ) -> RetrievalResult:
         """Full Phase 5 retrieval pipeline."""
         try:
             # Step 1: Router classification
-            router_output = await query_router.classify(query, state_code)
+            router_output = await query_router.classify(query, state_code, names=names)
             logger.info(f"Query type: {router_output.query_type}, tags: {router_output.topic_tags}")
 
             # Step 2: Embed query
@@ -90,7 +92,7 @@ class RetrievalService:
             reranked = await reranker.rerank(query, merged)
 
             # Step 6: CRAG scoring
-            crag_result = await crag.score(query, reranked)
+            crag_result = await crag.score(query, reranked, names=names)
 
             # Step 7: Wiki retrieval
             wiki_entries = await wiki_retriever.retrieve(

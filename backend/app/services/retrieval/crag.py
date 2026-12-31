@@ -8,6 +8,7 @@ If total accepted < 2, sets wiki_fallback_mode = True.
 """
 import json
 import logging
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from app.config import settings
 from app.services.llm_service import llm_service
@@ -35,7 +36,9 @@ class CRAGResult:
 
 
 class CRAG:
-    async def score(self, query: str, candidates: list[ScoredChunk]) -> CRAGResult:
+    async def score(
+        self, query: str, candidates: list[ScoredChunk], names: Sequence[str] = ()
+    ) -> CRAGResult:
         """Score candidates and filter by ACCEPT/UNCERTAIN/REJECT thresholds."""
         if not candidates:
             return CRAGResult(wiki_fallback_mode=True)
@@ -46,7 +49,7 @@ class CRAG:
         prompt = CRAG_BATCH_PROMPT.format(query=query, passages=passages_text)
 
         try:
-            raw = (await llm_service.complete([{"role": "user", "content": prompt}])).strip()
+            raw = (await llm_service.complete([{"role": "user", "content": prompt}], names=names)).strip()
             # Strip markdown code fences if present
             if raw.startswith("```"):
                 raw = raw.split("```")[1].lstrip("json").strip()
@@ -79,7 +82,7 @@ class CRAG:
 
         # Attempt Firecrawl fallback for UNCERTAIN chunks
         if uncertain_indices:
-            web_chunks = await self._firecrawl_fallback(query)
+            web_chunks = await self._firecrawl_fallback(query, names)
             accepted.extend(web_chunks)
 
         mean_conf = sum(scores) / len(scores) if scores else 0.0
@@ -95,11 +98,11 @@ class CRAG:
             mean_confidence=mean_conf,
         )
 
-    async def _firecrawl_fallback(self, query: str) -> list[ScoredChunk]:
+    async def _firecrawl_fallback(self, query: str, names: Sequence[str] = ()) -> list[ScoredChunk]:
         """Scrape whitelisted sources via Firecrawl for UNCERTAIN queries."""
         if not settings.FIRECRAWL_API_KEY:
             return []
-        (query,), _ = redact([query])  # the web search is an outside service too
+        (query,), _ = redact([query], names)  # the web search is an outside service too
         try:
             from firecrawl import FirecrawlApp
             app = FirecrawlApp(api_key=settings.FIRECRAWL_API_KEY)

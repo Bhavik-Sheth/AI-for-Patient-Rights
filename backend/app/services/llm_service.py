@@ -43,7 +43,7 @@ class LLMService:
             choice = response.choices[0]
             content = choice.message.content
         except Exception as e:
-            logger.error(f"LLM call failed: {e}")
+            logger.error(f"LLM call failed: {self._describe(e)}")
             raise LLMUnavailable("LLM call failed") from e
         self._check_complete(content, choice.finish_reason)
         return restore(content, mapping)
@@ -75,7 +75,7 @@ class LLMService:
                     content += choice.delta.content
                     yield choice.delta.content
         except Exception as e:
-            logger.error(f"LLM stream failed: {e}")
+            logger.error(f"LLM stream failed: {self._describe(e)}")
             raise LLMUnavailable("LLM stream failed") from e
         self._check_complete(content, finish_reason)
 
@@ -83,7 +83,10 @@ class LLMService:
     def _build_request(messages, system_prompt, json_mode, max_tokens, temperature, names):
         if system_prompt:
             messages = [{"role": "system", "content": system_prompt}, *messages]
-        texts, mapping = redact([m["content"] for m in messages], names)
+        # Inside JSON a name with quotes is written escaped, so look for that form too
+        escaped = {e: n for n in names if (e := json.dumps(n, ensure_ascii=False)[1:-1]) != n}
+        texts, mapping = redact([m["content"] for m in messages], [*names, *escaped])
+        mapping = {k: escaped.get(v, v) for k, v in mapping.items()}
         request = {
             "model": settings.SARVAM_MODEL,
             "messages": [{**m, "content": text} for m, text in zip(messages, texts)],
@@ -96,6 +99,11 @@ class LLMService:
             # Restored values land inside JSON strings, so escape them
             mapping = {k: json.dumps(v, ensure_ascii=False)[1:-1] for k, v in mapping.items()}
         return request, mapping
+
+    @staticmethod
+    def _describe(error: Exception) -> str:
+        """Type and status only: a provider's error body can echo the request text."""
+        return f"{type(error).__name__} (status {getattr(error, 'status_code', None)})"
 
     @staticmethod
     def _check_complete(content: str | None, finish_reason: str | None) -> None:

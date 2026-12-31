@@ -28,7 +28,11 @@ class SuggestionService:
         
         thread_summary = ""
         for q in queries:
-            thread_summary += f"User: {q.user_query}\nAI: {q.llm_response}\n\n"
+            # Unescape before replaying, so that redaction can see names. An unparseable
+            # reply is stored as a raw string, which must not be escaped a second time.
+            reply = json.loads(q.llm_response)
+            reply = reply.get("raw_error_output") or json.dumps(reply, ensure_ascii=False)
+            thread_summary += f"User: {q.user_query}\nAI: {reply}\n\n"
 
         # 2. Fetch current enforcement step
         progress_result = await db.execute(

@@ -16,10 +16,15 @@ from app.services.ingestion import graph_builder, metadata_extractor
 from app.services.llm_service import llm_service
 from app.services.query_pipeline import QueryPipeline
 from app.services.retrieval import crag, router
+from app.services.retrieval.coarse_retriever import coarse_retriever
+from app.services.retrieval.reranker import reranker
 from app.services.retrieval.retrieval_service import RetrievalResult, retrieval_service
-from app.services.retrieval.triple_path import ScoredChunk
+from app.services.retrieval.triple_path import ScoredChunk, dense_retriever, sparse_retriever
+from app.services.retrieval.wiki_retriever import WikiEntry, wiki_retriever
+from app.services.ingestion.embedder import embedder
 from app.services.suggestion_service import SuggestionService
 from app.services.template_service import TemplateService
+from app.services.wiki_service import wiki_service
 from seeds import seed_prompts
 
 
@@ -29,6 +34,7 @@ class FakeCreate:
     def __init__(self):
         self.calls = []
         self.reply = "ok"
+        self.replies = []  # used first, one per non-streaming call
         self.chunks = ["ok"]
         self.finish_reason = "stop"
         self.error = None
@@ -39,8 +45,9 @@ class FakeCreate:
             raise self.error
         if kwargs.get("stream"):
             return self._stream()
+        reply = self.replies.pop(0) if self.replies else self.reply
         choice = SimpleNamespace(
-            message=SimpleNamespace(content=self.reply), finish_reason=self.finish_reason
+            message=SimpleNamespace(content=reply), finish_reason=self.finish_reason
         )
         return SimpleNamespace(choices=[choice])
 
@@ -53,7 +60,7 @@ class FakeCreate:
         yield SimpleNamespace(choices=[])  # usage chunk
 
     def sent(self):
-        return json.dumps([call["messages"] for call in self.calls])
+        return "\n".join(m["content"] for call in self.calls for m in call["messages"])
 
 
 @pytest.fixture(autouse=True)
@@ -226,19 +233,19 @@ async def test_crag_uses_sarvam_and_redacts_web_search(monkeypatch, fake_create)
     assert searched and all("9876543210" not in q and "<PHONE_1>" in q for q in searched)
 
 
-async def _case_for_asha(db):
-    db.add(UserProfile(user_id="u1", full_name="Asha Rao"))
+async def _case_for_asha(db, full_name="Asha Rao"):
+    db.add(UserProfile(user_id="u1", full_name=full_name))
     await db.flush()
     db.add(Case(case_id="c1", user_id="u1", state_code="MH"))
     await db.commit()
 
 
-async def _run_query(db, monkeypatch):
-    async def no_retrieval(**kwargs):
-        return RetrievalResult()
+async def _run_query(db, monkeypatch, query="Asha Rao was refused records", retrieved=None):
+    async def fake_retrieval(**kwargs):
+        return retrieved or RetrievalResult()
 
-    monkeypatch.setattr(retrieval_service, "retrieve_full", no_retrieval)
-    request = QueryRequest(query="Asha Rao was refused records", state_code="MH")
+    monkeypatch.setattr(retrieval_service, "retrieve_full", fake_retrieval)
+    request = QueryRequest(query=query, state_code="MH")
     return "".join(await _collect(QueryPipeline.process_query_stream(request, "c1", db)))
 
 
@@ -288,3 +295,130 @@ async def test_suggestions_redact_owner_name(db, fake_create):
     assert "Asha" not in fake_create.sent()
     assert suggestion.suggested_actions[0]["action_text"] == "Write as Asha Rao"
     assert fake_create.calls[0]["response_format"] == {"type": "json_object"}
+
+
+async def test_owner_name_never_leaves_during_retrieval(db, monkeypatch, fake_create):
+    """Real router and CRAG; only the embedder, the stores and the reranker are stubbed."""
+    chunk = ScoredChunk(chunk_id="c", chunk_text="law", score=1.0, source_law="a", document_type="statute")
+    searched = []
+
+    def returns(value):
+        async def stub(*args, **kwargs):
+            return value
+
+        return stub
+
+    monkeypatch.setattr(embedder, "embed_single", returns([0.0]))
+    monkeypatch.setattr(coarse_retriever, "shortlist", returns([]))
+    monkeypatch.setattr(sparse_retriever, "retrieve", returns([chunk]))
+    monkeypatch.setattr(dense_retriever, "retrieve_dense", returns([]))
+    monkeypatch.setattr(dense_retriever, "retrieve_metadata_filtered", returns([]))
+    monkeypatch.setattr(reranker, "rerank", returns([chunk]))
+    monkeypatch.setattr(wiki_retriever, "retrieve", returns([]))
+
+    class FakeFirecrawl:
+        def __init__(self, api_key):
+            pass
+
+        def search(self, query, params):
+            searched.append(query)
+            return {"data": []}
+
+    monkeypatch.setitem(sys.modules, "firecrawl", SimpleNamespace(FirecrawlApp=FakeFirecrawl))
+    monkeypatch.setattr(settings, "FIRECRAWL_API_KEY", "test-key")
+
+    await _case_for_asha(db)
+    fake_create.replies = ['{"query_type": "SIMPLE_LOOKUP"}', '[{"index": 0, "score": 0.5}]']
+    fake_create.chunks = ['{"rights_identified": []}']
+    request = QueryRequest(query="Asha Rao was refused records", state_code="MH")
+    await _collect(QueryPipeline.process_query_stream(request, "c1", db))
+
+    assert len(fake_create.calls) == 3  # router, CRAG, answer
+    assert "Asha" not in fake_create.sent()
+    assert searched and all("Asha" not in q and "<NAME_1>" in q for q in searched)
+
+
+NAMES = ["\u0906\u0936\u093e \u0930\u093e\u0935", 'Asha "Ash" Rao']  # Devanagari, and one with quotes
+
+
+def _assert_name_not_sent(name, sent):
+    for part in name.replace('"', "").split():
+        assert part not in sent
+    assert "\\u09" not in sent  # nor its escaped form
+
+
+@pytest.mark.parametrize("name", NAMES)
+async def test_suggestions_redact_name_in_stored_replies(db, fake_create, name):
+    await _case_for_asha(db, name)
+    # Stored the way the pipeline stores them, with non-ASCII escaped
+    cut_off = json.dumps({"who": name}, ensure_ascii=False)[:-1]
+    for reply in ({"summary": f"Dear {name}"}, {"raw_error_output": cut_off}):
+        db.add(QueryLog(case_id="c1", user_query="records refused", llm_response=json.dumps(reply)))
+    await db.commit()
+    action = {"order": 1, "action_text": "Write as <NAME_1>", "linked_step_id": None, "editable": True}
+    fake_create.reply = json.dumps({"suggested_actions": [action]})
+
+    suggestion = await SuggestionService.generate_suggestions(db, "c1")
+
+    _assert_name_not_sent(name, fake_create.sent())
+    assert suggestion.suggested_actions[0]["action_text"] == f"Write as {name}"
+
+
+@pytest.mark.parametrize("name", NAMES)
+async def test_query_redacts_name_in_wiki_context(db, monkeypatch, fake_create, name):
+    await _case_for_asha(db, name)
+    db.add(PromptVersion(id="p", version_tag="v1", content=seed_prompts.SEED_PROMPT, is_active=True))
+    await db.commit()
+    wiki = WikiEntry(entry_id="w", title="t", content=f"Advice for {name}", confidence_score=0.9, topic_tags=[])
+    fake_create.chunks = ['{"rights_identified": []}']
+
+    await _run_query(db, monkeypatch, "records refused", RetrievalResult(wiki_entries=[wiki]))
+
+    assert "Advice for <NAME_1>" in fake_create.sent()
+    _assert_name_not_sent(name, fake_create.sent())
+
+
+async def test_wiki_synthesis_is_stored_unescaped(db, monkeypatch, fake_create):
+    written = []
+
+    async def capture(**kwargs):
+        written.append(kwargs["content"])
+
+    monkeypatch.setattr(wiki_service, "maybe_write", capture)
+    await _case_for_asha(db)
+    chunk = ScoredChunk(chunk_id="c", chunk_text="law", score=1.0, source_law="a", document_type="statute")
+    law = "\u0905\u0927\u093f\u0928\u093f\u092f\u092e"
+    fake_create.chunks = [json.dumps({"legal_basis": [{"law": law}]}, ensure_ascii=False)]
+
+    await _run_query(db, monkeypatch, retrieved=RetrievalResult(chunks=[chunk], mean_confidence=0.9))
+
+    assert written and law in written[0]
+
+
+async def test_unparseable_reply_is_not_logged(db, monkeypatch, fake_create, caplog):
+    await _case_for_asha(db)
+    fake_create.chunks = ["Dear <NAME_1>, we will call <PHONE_1>"]
+
+    await _run_query(db, monkeypatch, "Asha Rao, 9876543210")
+
+    logged = [r.getMessage() for r in caplog.records if r.name == "app.services.query_pipeline"]
+    length = len("Dear Asha Rao, we will call 9876543210")
+    assert logged == [f"Failed to parse LLM output at position 0, reply length {length}"]
+
+
+class ProviderError(Exception):
+    status_code = 400
+
+
+@pytest.mark.parametrize("stream", [False, True])
+async def test_provider_error_body_is_not_logged(fake_create, caplog, stream):
+    fake_create.error = ProviderError("invalid request: I am Asha Rao")
+    with pytest.raises(llm_module.LLMUnavailable):
+        if stream:
+            await _collect(llm_service.complete_stream(USER, "sys"))
+        else:
+            await llm_service.complete(USER)
+
+    logged = " ".join(r.getMessage() for r in caplog.records if r.name == "app.services.llm_service")
+    assert "ProviderError" in logged and "400" in logged
+    assert "Asha" not in logged

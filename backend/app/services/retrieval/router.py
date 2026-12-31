@@ -4,6 +4,7 @@ Output drives agent selection, graph retrieval activation, and metadata filter.
 """
 import json
 import logging
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from app.services.llm_service import llm_service
 
@@ -39,12 +40,14 @@ class RouterOutput:
 
 
 class QueryRouter:
-    async def classify(self, query: str, state_code: str | None = None) -> RouterOutput:
+    async def classify(
+        self, query: str, state_code: str | None = None, names: Sequence[str] = ()
+    ) -> RouterOutput:
         """Classify a query into type and extract entities/tags."""
         prompt = ROUTER_PROMPT.format(query=query)
         try:
             data = json.loads(await llm_service.complete(
-                [{"role": "user", "content": prompt}], json_mode=True
+                [{"role": "user", "content": prompt}], json_mode=True, names=names
             ))
             return RouterOutput(
                 query_type=data.get("query_type", "SIMPLE_LOOKUP"),
