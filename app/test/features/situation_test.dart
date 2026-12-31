@@ -350,6 +350,7 @@ void main() {
     await tap(tester, send);
     expect(find.textContaining('Sarvam'), findsOneWidget);
     expect(find.textContaining('may still be sent'), findsOneWidget);
+    expect(find.textContaining('speech service'), findsOneWidget);
     await tap(tester, find.text('Not now'));
 
     expect(api.requests, isEmpty);
