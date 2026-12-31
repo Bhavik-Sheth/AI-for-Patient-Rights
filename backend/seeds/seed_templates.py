@@ -40,7 +40,7 @@ I, {{patient_name}}, residing at {{patient_address}}, am writing to formally lod
 
 {{complaint_description}}
 
-Under Regulation 1.3.2 of the Indian Medical Council (Professional Conduct, Etiquette and Ethics) Regulations, 2002, a request for medical records made by a patient or authorised attendant is to be acknowledged and the documents issued within 72 hours.
+Under Regulation 1.3.2 of the Indian Medical Council (Professional Conduct, Etiquette and Ethics) Regulations, 2002, which binds doctors, a request for medical records made by a patient or authorised attendant is to be acknowledged and the documents issued within 72 hours.
 
 Therefore, I request the following relief:
 {{relief_sought}}
@@ -124,11 +124,11 @@ Address: {{opposite_party_address}}
 
 MOST RESPECTFULLY SHOWETH:
 
-1. That the Complainant availed the medical services of the Opposite Party on {{date_of_incident}} for consideration.
-2. That during the course of the treatment, the Opposite Party was deficient in providing services. The facts are detailed below:
+1. That the Complainant availed the medical services of the Opposite Party on {{date_of_incident}}. Payment for these services: [state what was paid or promised, by whom, and attach receipts].
+2. That the Complainant alleges a deficiency in these services. The facts are:
 {{complaint_description}}
 
-3. That due to the aforementioned deficiency in service and negligence on the part of the Opposite Party, the Complainant suffered significant mental agony, physical pain, and financial loss.
+3. That as a result the Complainant suffered: [describe only the harm or loss that actually happened, with amounts and proof, or delete this paragraph].
 
 PRAYER:
 In view of the facts stated above, it is most respectfully prayed that this Hon'ble Commission may be pleased to:

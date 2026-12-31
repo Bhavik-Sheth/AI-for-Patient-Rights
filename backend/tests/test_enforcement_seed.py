@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+from types import SimpleNamespace
 from pathlib import Path
 
 import pytest
@@ -6,11 +7,17 @@ from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
 from app.models.db import (
-    ComplaintTemplate, EnforcementAuthority, EnforcementPathway, EnforcementStep, UserEnforcementProgress,
+    ComplaintDraft, ComplaintTemplate, EnforcementAuthority, EnforcementPathway, EnforcementStep,
+    UserEnforcementProgress,
 )
 from app.models.schemas.query import EnforcementStepSchema as QueryStep
+from app.services.draft_service import DraftService
 from app.services.enforcement_service import EnforcementService
+from app.services.llm_service import llm_service
+from app.services.prompt_service import PromptService
+from app.services.template_service import TemplateService
 from seeds.seed_enforcement import seed_db
+from seeds.seed_prompts import SEED_PROMPT
 from seeds.seed_templates import seed_templates
 
 SEEDS = Path(__file__).resolve().parents[1] / "seeds"
@@ -100,12 +107,22 @@ async def test_grievance_cell_step_names_every_local_authority(db):
             assert officer in step.action_description
 
 
-async def test_maharashtra_hospital_steps_say_who_the_rules_leave_out(db):
+async def test_maharashtra_rule_steps_say_who_the_rules_leave_out(db):
     await seed_db()
-    steps = [s for s in await seeded_steps(db) if s.authority.authority_name == HOSPITAL]
-    assert len(steps) == 2
+    steps = [s for s in await seeded_steps(db) if s.authority.authority_name in (HOSPITAL, CELL)]
+    assert len(steps) == 4
     for step in steps:
-        assert "government or local authority" in step.action_description
+        assert (
+            "These rules do not apply to government or local authority hospitals (section 18 of the 1949 Act)."
+        ) in step.action_description
+
+
+async def test_maharashtra_records_step_covers_a_discharged_patient(db):
+    await seed_db()
+    first = of_pathway(await seeded_steps(db), "record_denial", "MH")[0]
+    assert (
+        "After discharge, ask under Regulation 1.3.2, which binds doctors: records within 72 hours."
+    ) in first.action_description
 
 
 async def test_records_letter_cites_the_72_hour_regulation(db):
@@ -115,7 +132,48 @@ async def test_records_letter_cites_the_72_hour_regulation(db):
         .where(ComplaintTemplate.template_id == "TEMPLATE_GRIEVANCE_HOSPITAL_001")
     )).scalar_one()
     assert "Regulation 1.3.2" in body and "72 hours" in body
+    assert "which binds doctors" in body
     assert "7 days" not in body and "Charter" not in body
+
+
+async def test_consumer_complaint_asserts_nothing_the_patient_did_not_say(db):
+    await seed_templates()
+    body = (await db.execute(
+        select(ComplaintTemplate.template_body)
+        .where(ComplaintTemplate.template_id == "TEMPLATE_CONSUMER_DISTRICT_001")
+    )).scalar_one()
+    for asserted in ("for consideration", "mental agony", "physical pain", "negligence on the part"):
+        assert asserted not in body
+    assert "[state what was paid" in body and "[describe only the harm or loss" in body
+
+
+async def test_smoothing_is_told_to_leave_the_blanks(monkeypatch):
+    prompts = []
+
+    async def complete(messages, system_prompt, **kwargs):
+        prompts.append(system_prompt)
+        return "letter"
+
+    monkeypatch.setattr(llm_service, "complete", complete)
+    await TemplateService.smooth("[fill in]")
+    assert "Keep every part in [square brackets] exactly as written" in prompts[0]
+
+
+def test_filing_instructions_name_no_unlisted_website():
+    draft = ComplaintDraft(
+        draft_id="d", case_id="c", template_id="t", status="draft", variables_used={}, missing_variables=[],
+        created_at=datetime.now(timezone.utc), updated_at=datetime.now(timezone.utc),
+    )
+    template = SimpleNamespace(template_name="n", authority_name="District Consumer Disputes Redressal Commission")
+    instructions = DraftService._to_detail_schema(draft, template).filing_instructions
+    assert "registered post" in instructions and "edaakhil" not in instructions
+
+
+async def test_example_replies_give_no_time_limit(db):
+    for prompt in (await PromptService.get_active_prompt(db), SEED_PROMPT):
+        assert '"deadline_days": null' in prompt
+        assert "only if the retrieved context states it" in prompt
+        assert '"deadline_days": 7' not in prompt
 
 
 def test_a_step_with_no_limit_has_no_dates_and_is_never_overdue():

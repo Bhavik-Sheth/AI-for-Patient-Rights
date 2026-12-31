@@ -54,7 +54,7 @@ class TemplateService:
 
     @staticmethod
     async def smooth(rendered_text: str, names=()) -> str:
-        system_prompt = "Improve the formal register and grammar of this complaint letter. Do not change facts, names, dates, or legal references. Return only the improved letter text. Do not add any preamble or conversational text."
+        system_prompt = "Improve the formal register and grammar of this complaint letter. Do not change facts, names, dates, or legal references. Keep every part in [square brackets] exactly as written; do not fill it in. Return only the improved letter text. Do not add any preamble or conversational text."
         messages = [{"role": "user", "content": rendered_text}]
         
         try:

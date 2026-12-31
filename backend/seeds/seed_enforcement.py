@@ -39,13 +39,15 @@ AUTHORITIES = {
                  "not covered (section 2(42))."),
 }
 
+NOT_GOVERNMENT = "These rules do not apply to government or local authority hospitals (section 18 of the 1949 Act)."
+
 CELL_STEP = (
     "Complain to the grievance redressal cell set up by the local supervising authority: the Health "
     "Officer in a Municipal Corporation or Cantonment area, the District Civil Surgeon in a Municipal "
     "Council area, and the District Health Officer of the Zilla Parishad elsewhere (section 2(2) of the "
     "1949 Act). A hearing is to be given within 24 hours of receiving the complaint if the patient is "
     "under treatment, and within one month in other cases (rule 11-B(4)). The hospital must display the "
-    "contact numbers of the authority and the cell (rule 11-B(5))."
+    "contact numbers of the authority and the cell (rule 11-B(5)). " + NOT_GOVERNMENT
 )
 
 CONSUMER_STEP = {
@@ -75,8 +77,7 @@ PATHWAYS = [
                     "Ask for discharge, telling the hospital that no patient shall be detained by hospitals "
                     "for non-payment of bills (rule 11-M). Write your complaint in the complaint register "
                     "kept at the reception counter (rule 11-Q(d)). You are still responsible for settling "
-                    "the bill (rule 11-Q(j)). These rules do not apply to government or local authority "
-                    "hospitals (section 18 of the 1949 Act)."
+                    "the bill (rule 11-Q(j)). " + NOT_GOVERNMENT
                 ),
                 "deadline_days": None,
                 "template_id": None,
@@ -103,9 +104,9 @@ PATHWAYS = [
                 "action_description": (
                     "Ask the hospital in writing for the clinical records. The patient, or a person the "
                     "patient authorises, has a right of access to them at all times during admission, and "
-                    "photocopies of indoor papers are to be made available on demand (rule 11-Q(g)). These "
-                    "rules do not apply to government or local authority hospitals (section 18 of the 1949 "
-                    "Act)."
+                    "photocopies of indoor papers are to be made available on demand (rule 11-Q(g)). "
+                    + NOT_GOVERNMENT + " After discharge, ask under Regulation 1.3.2, which binds doctors: "
+                    "records within 72 hours."
                 ),
                 "deadline_days": None,
                 "template_id": "TEMPLATE_GRIEVANCE_HOSPITAL_001",
