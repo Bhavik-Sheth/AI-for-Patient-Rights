@@ -6,13 +6,14 @@ from types import SimpleNamespace
 import pytest
 from sqlalchemy import text
 
+from app.models.db import Chunk
 from app.services.ingestion import embedder as embedder_module
 from app.services.ingestion.embedder import embedder
 from app.services.ingestion.indexer import indexer
 from app.services.llm_service import llm_service
-from app.services.retrieval.coarse_retriever import coarse_retriever
+from app.services.retrieval.crag import crag
 from app.services.retrieval.retrieval_service import retrieval_service
-from app.services.retrieval.triple_path import dense_retriever, sparse_retriever
+from app.services.retrieval.triple_path import ScoredChunk, dense_retriever, merge_paths, sparse_retriever
 from app.services.retrieval.wiki_retriever import wiki_retriever
 
 
@@ -116,25 +117,106 @@ async def test_dense_score_is_cosine_similarity_and_tags_filter(db):
         ("far", vector(0.0, 1.0), ["medical_records"]),
     )
 
-    dense = await dense_retriever.retrieve_dense(QUERY_VECTOR, db, set(), "MH", top_k=10)
+    dense = await dense_retriever.retrieve_dense(QUERY_VECTOR, db, "MH", top_k=10)
     assert [(c.chunk_text, round(c.score, 3)) for c in dense] == [("near", 0.6), ("far", 0.0)]
 
     tagged = await dense_retriever.retrieve_metadata_filtered(
-        QUERY_VECTOR, db, set(), "MH", topic_tags=["emergency_care", "patient_privacy"], top_k=10
+        QUERY_VECTOR, db, "MH", topic_tags=["emergency_care", "patient_privacy"], top_k=10
     )
     assert [c.chunk_text for c in tagged] == ["near"]
 
 
-async def test_full_text_path_stays_within_the_shortlist_and_state(db):
-    matching = "A patient detained over an unpaid bill may complain."
-    for state in ("MH", "ALL", "KA"):
-        await index_section(db, state, (f"{state}: {matching}", vector(1.0), []))
-    shortlist = await coarse_retriever.shortlist(QUERY_VECTOR, db, "MH")
+async def test_full_text_matches_any_word_and_ranks_more_shared_words_higher(db):
+    one_word = "The bill must be itemised."
+    three_words = "A patient detained over a bill may complain."
+    await index_section(db, "MH", (one_word, vector(1.0), []), (three_words, vector(1.0), []),
+                        (OTHER_TEXT, vector(1.0), []))
 
-    sparse = await sparse_retriever.retrieve(QUERY, db, shortlist, "MH")
+    sparse = await sparse_retriever.retrieve("Can they keep my father detained over the unpaid bill?", db, "MH")
 
-    assert sorted(c.chunk_text for c in sparse) == [f"ALL: {matching}", f"MH: {matching}"]
-    assert await sparse_retriever.retrieve(QUERY, db, {str(uuid.uuid4())}, "MH") == []
+    assert [c.chunk_text for c in sparse] == [three_words, one_word]
+
+
+@pytest.mark.parametrize("query", ["is it the", "?!... --", "", "' & | !"])
+async def test_a_question_with_no_words_to_search_finds_nothing(db, query):
+    await index_section(db, "MH", ("It is the bill.", vector(1.0), []))
+
+    assert await sparse_retriever.retrieve(query, db, "MH") == []
+
+
+LIMITED = {  # passage: (state, who it applies to)
+    "any hospital": ("MH", None),
+    "private and charitable": ("MH", ["private", "charitable"]),
+    "government": ("ALL", ["government"]),
+    "Karnataka": ("KA", None),
+}
+
+
+@pytest.mark.parametrize(
+    "hospital_type,expected",
+    [
+        ("government", ["any hospital", "government"]),
+        ("Private", ["any hospital", "private and charitable"]),
+        ("charitable", ["any hospital", "private and charitable"]),
+        ("unknown", ["any hospital", "government", "private and charitable"]),
+        (None, ["any hospital", "government", "private and charitable"]),
+    ],
+)
+async def test_every_path_keeps_to_the_state_and_kind_of_hospital(db, hospital_type, expected):
+    db.add_all([
+        Chunk(chunk_level=3, chunk_text=f"detained: {name}", state_code=state, applies_to=applies_to,
+              topic_tags=["discharge_rights"], embedding=QUERY_VECTOR, embedding_model="embeddinggemma-2")
+        for name, (state, applies_to) in LIMITED.items()
+    ])
+    await db.commit()
+
+    paths = [
+        await sparse_retriever.retrieve("detained", db, "MH", hospital_type=hospital_type),
+        await dense_retriever.retrieve_dense(QUERY_VECTOR, db, "MH", top_k=10, hospital_type=hospital_type),
+        await dense_retriever.retrieve_metadata_filtered(
+            QUERY_VECTOR, db, "MH", topic_tags=["discharge_rights"], top_k=10, hospital_type=hospital_type
+        ),
+    ]
+
+    for path in paths:
+        assert sorted(c.chunk_text.removeprefix("detained: ") for c in path) == expected
+
+
+async def test_search_keeps_to_the_kind_of_hospital(db, fake_models):
+    db.add(Chunk(chunk_level=3, chunk_text="detained: private", state_code="MH", applies_to=["private"],
+                 topic_tags=["discharge_rights"], embedding=QUERY_VECTOR, embedding_model="embeddinggemma-2"))
+    await db.commit()
+
+    government = await retrieval_service.retrieve_full(QUERY, "MH", db, hospital_type="government")
+    private = await retrieval_service.retrieve_full(QUERY, "MH", db, hospital_type="private")
+
+    assert (found(government), found(private)) == ([], ["detained: private"])
+
+
+def test_second_in_two_paths_beats_first_in_one():
+    def path(*ids):
+        # Raw scores from different searches are not comparable, so only the order counts
+        return [ScoredChunk(chunk_id=i, chunk_text=i, score=9.0 if i == "alone" else 0.1) for i in ids]
+
+    merged = merge_paths(path("alone", "both"), path("other", "both"))
+
+    assert [c.chunk_id for c in merged][0] == "both"
+    assert merged[0].score == pytest.approx(2 / 62)
+
+
+async def test_the_relevance_check_reads_a_whole_passage(monkeypatch):
+    prompts = []
+
+    async def complete(messages, system_prompt="", **kwargs):
+        prompts.append(messages[0]["content"])
+        return '[{"index": 0, "score": 0.9}]'
+
+    monkeypatch.setattr(llm_service, "complete", complete)
+    long_passage = "law " * 400 + "the decisive words"
+
+    await crag.score("q", [ScoredChunk(chunk_id="c", chunk_text=long_passage, score=1.0)])
+
+    assert "the decisive words" in prompts[0]
 
 
 async def test_failed_path_does_not_stop_the_others(db, fake_models, monkeypatch):
@@ -265,7 +347,6 @@ async def test_embedding_outage_still_runs_full_text_search(db, fake_llm, echoin
         needing_a_vector.append(args)
         return []
 
-    monkeypatch.setattr(coarse_retriever, "shortlist", record)
     monkeypatch.setattr(dense_retriever, "retrieve_dense", record)
     monkeypatch.setattr(dense_retriever, "retrieve_metadata_filtered", record)
     monkeypatch.setattr(wiki_retriever, "retrieve", record)

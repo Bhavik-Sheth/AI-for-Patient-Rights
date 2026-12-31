@@ -32,12 +32,15 @@ class IngestionOrchestrator:
         filename: str,
         mime_type: str,
         metadata_overrides: dict | None = None,
+        source_url: str | None = None,
     ) -> str:
         """
         Full ingestion pipeline. Returns job_id.
         Updates ingestion_log status as it progresses.
         """
         job_id = str(uuid.uuid4())
+        # What the person uploading states beats the chat model's guess
+        stated = {key: value for key, value in (metadata_overrides or {}).items() if value}
 
         # Compute file hash for idempotency
         file_hash = self._sha256(file_path)
@@ -58,6 +61,7 @@ class IngestionOrchestrator:
             filename=filename,
             status="running",
             file_hash=file_hash,
+            source_url=source_url,
         )
         db.add(log)
         await db.commit()
@@ -80,6 +84,8 @@ class IngestionOrchestrator:
 
             # Step 5: Extract metadata for L3 chunks (parallel)
             l3_with_meta = await self._extract_metadata_parallel(hierarchical.l3_chunks)
+            for l3 in l3_with_meta:
+                l3["metadata"] = {**l3["metadata"], **stated}
 
             # Step 6: Embed all chunks. Passages are cut from masked copies of the sections: a window
             # can start partway into a value, or just past the title or label that marks it
@@ -98,9 +104,11 @@ class IngestionOrchestrator:
                 "chunk_level": 1,
                 "parent_chunk_id": None,
                 "embedding": embeddings[0],
-                "metadata": metadata_extractor.merge_metadata(
-                    [c["metadata"] for c in l3_with_meta] or [{}]
-                ) if l3_with_meta else {},
+                "metadata": {
+                    **(metadata_extractor.merge_metadata([c["metadata"] for c in l3_with_meta])
+                       if l3_with_meta else {}),
+                    **stated,
+                },
             })
 
             l2_chunk_ids = []
@@ -117,7 +125,10 @@ class IngestionOrchestrator:
                     "chunk_level": 2,
                     "parent_chunk_id": l1_chunk_id,
                     "embedding": emb,
-                    "metadata": metadata_extractor.merge_metadata(child_metas) if child_metas else {},
+                    "metadata": {
+                        **(metadata_extractor.merge_metadata(child_metas) if child_metas else {}),
+                        **stated,
+                    },
                 })
 
             l3_start = 1 + len(hierarchical.l2_chunks)
@@ -128,6 +139,7 @@ class IngestionOrchestrator:
                 chunks_to_index.append({
                     "chunk_id": cid,
                     "chunk_text": l3["text"],
+                    "heading": l3["heading"],
                     "chunk_level": 3,
                     "parent_chunk_id": parent,
                     "embedding": emb,

@@ -3,7 +3,7 @@ Full retrieval pipeline orchestrator (Phase 5).
 Replaces the Phase 1 stub. Called from query_pipeline.py.
 
 Flow:
-  router → coarse (L2 shortlist) → triple-path → CRAG → wiki retrieval
+  router → triple-path → CRAG → wiki retrieval
 """
 import logging
 from collections.abc import Sequence
@@ -11,7 +11,6 @@ from dataclasses import dataclass, field
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.services.ingestion.embedder import EmbeddingError, embedder
 from app.services.retrieval.router import query_router, RouterOutput
-from app.services.retrieval.coarse_retriever import coarse_retriever
 from app.services.retrieval.triple_path import (
     sparse_retriever, dense_retriever, merge_paths, ScoredChunk
 )
@@ -48,6 +47,7 @@ class RetrievalService:
         state_code: str | None,
         db: AsyncSession,
         names: Sequence[str] = (),
+        hospital_type: str | None = None,
     ) -> RetrievalResult:
         """Full Phase 5 retrieval pipeline."""
         try:
@@ -61,37 +61,32 @@ class RetrievalService:
                 logger.warning(f"No query embedding, searching by full text only: {e}")
                 query_embedding = None
 
-            # Step 3: Coarse retrieval (L2 shortlist)
-            candidate_ids: set[str] = set()
-            if query_embedding:
-                candidate_ids = await self._in_savepoint(
-                    db, coarse_retriever.shortlist(query_embedding, db, state_code)
-                ) or set()
-
-            # Step 4: Triple-path retrieval, one after another: a session runs one query at a time
+            # Step 3: Triple-path retrieval, one after another: a session runs one query at a time
             path1 = await self._in_savepoint(db, sparse_retriever.retrieve(
-                query, db, candidate_ids, state_code, top_k=10
+                query, db, state_code, top_k=10, hospital_type=hospital_type
             ))
             path2 = path3 = None
             if query_embedding:
                 path2 = await self._in_savepoint(db, dense_retriever.retrieve_dense(
-                    query_embedding, db, candidate_ids, state_code, top_k=settings.RETRIEVAL_TOP_K
+                    query_embedding, db, state_code, top_k=settings.RETRIEVAL_TOP_K,
+                    hospital_type=hospital_type,
                 ))
                 path3 = await self._in_savepoint(db, dense_retriever.retrieve_metadata_filtered(
-                    query_embedding, db, candidate_ids, state_code,
+                    query_embedding, db, state_code,
                     topic_tags=router_output.topic_tags,
                     top_k=settings.RETRIEVAL_TOP_K // 2,
+                    hospital_type=hospital_type,
                 ))
 
             merged = merge_paths(path1 or [], path2 or [], path3 or [])
 
-            # Step 5: Keep the best
+            # Step 4: Keep the best
             top = merged[:settings.CONTEXT_TOP_N]
 
-            # Step 6: CRAG scoring
+            # Step 5: CRAG scoring
             crag_result = await crag.score(query, top, names=names)
 
-            # Step 7: Wiki retrieval
+            # Step 6: Wiki retrieval
             wiki_entries = []
             if query_embedding:
                 wiki_entries = await self._in_savepoint(db, wiki_retriever.retrieve(

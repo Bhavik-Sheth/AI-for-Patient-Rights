@@ -17,6 +17,8 @@ from app.services.retrieval.triple_path import ScoredChunk
 
 logger = logging.getLogger(__name__)
 
+PASSAGE_CHARS = 2500  # of each passage, enough for the longest listed one
+
 CRAG_BATCH_PROMPT = """For each passage below, score its relevance to the query on a scale 0.0 to 1.0.
 Respond ONLY as a JSON array: [{{"index": 0, "score": 0.85}}, ...]
 No preamble. Score all passages.
@@ -44,7 +46,7 @@ class CRAG:
             return CRAGResult(wiki_fallback_mode=True)
 
         passages_text = "\n\n".join(
-            f"[{i}] {c.chunk_text[:800]}" for i, c in enumerate(candidates)
+            f"[{i}] {c.chunk_text[:PASSAGE_CHARS]}" for i, c in enumerate(candidates)
         )
         prompt = CRAG_BATCH_PROMPT.format(query=query, passages=passages_text)
 

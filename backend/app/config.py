@@ -49,7 +49,6 @@ class Settings(BaseSettings):
     CRAG_UNCERTAIN_THRESHOLD: float = 0.4
     RETRIEVAL_TOP_K: int = 20
     CONTEXT_TOP_N: int = 8
-    COARSE_TOP_K: int = 5
     
     model_config = SettingsConfigDict(env_file=".env", env_ignore_empty=True, extra="ignore")
 

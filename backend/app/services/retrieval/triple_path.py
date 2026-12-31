@@ -1,16 +1,22 @@
 """
 Triple-path retriever implementing:
-  Path 1 — PG tsvector BM25 sparse search
+  Path 1 — PG full-text search, matching any word of the question
   Path 2 — pgvector dense search
   Path 3 — pgvector metadata-filtered dense search
-Results are merged and deduplicated by chunk_id.
+Results are merged by rank and deduplicated by chunk_id.
 Errors are raised: the caller runs each path in a savepoint and skips a failed one.
 """
-import uuid
 from dataclasses import dataclass, field
+from datetime import date, datetime
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, text
-from app.models.db.chunk import Chunk
+from sqlalchemy import Text, cast, func, literal_column, or_, select
+from sqlalchemy.dialects.postgresql import TSQUERY
+from app.models.db.chunk import Chunk, citation_url
+from app.models.db.ingestion_log import IngestionLog
+
+# The kinds a passage can be limited to; any other answer leaves every passage in
+HOSPITAL_TYPES = {"private", "charitable", "government"}
+RRF_K = 60  # reciprocal rank fusion's usual constant
 
 
 @dataclass
@@ -24,6 +30,58 @@ class ScoredChunk:
     topic_tags: list[str] = field(default_factory=list)
     authority: str | None = None
     document_type: str | None = None
+    # What is shown to the user as the citation
+    quote: str | None = None
+    url: str | None = None
+    source_title: str | None = None
+    publisher: str | None = None
+    page: int | None = None
+    effective_date: datetime | None = None
+    retrieved_on: date | None = None
+
+
+async def _search(
+    db: AsyncSession,
+    score,
+    order_by,
+    state_code: str | None,
+    hospital_type: str | None,
+    top_k: int,
+    *filters,
+) -> list[ScoredChunk]:
+    stmt = (
+        select(Chunk, IngestionLog, score.label("score"))
+        .outerjoin(IngestionLog, Chunk.source_doc_id == IngestionLog.job_id)
+        .where(Chunk.chunk_level == 3, *filters)
+    )
+    if state_code:
+        stmt = stmt.where(Chunk.state_code.in_([state_code, "ALL"]))
+    kind = (hospital_type or "").lower()
+    if kind in HOSPITAL_TYPES:
+        stmt = stmt.where(or_(Chunk.applies_to.is_(None), Chunk.applies_to.any(kind)))
+
+    result = await db.execute(stmt.order_by(order_by).limit(top_k))
+    return [
+        ScoredChunk(
+            chunk_id=str(chunk.chunk_id),
+            chunk_text=chunk.chunk_text,
+            score=float(score),
+            source_law=chunk.source_law,
+            section_ref=chunk.section_ref,
+            state_code=chunk.state_code,
+            topic_tags=chunk.topic_tags or [],
+            authority=chunk.authority,
+            document_type=chunk.document_type,
+            quote=chunk.quote,
+            url=citation_url(source.source_url, chunk.page) if source else None,
+            source_title=source.title if source else None,
+            publisher=source.publisher if source else None,
+            page=chunk.page,
+            effective_date=chunk.effective_date,
+            retrieved_on=source.retrieved_on if source else None,
+        )
+        for chunk, source, score in result
+    ]
 
 
 class SparseRetriever:
@@ -31,127 +89,69 @@ class SparseRetriever:
         self,
         query: str,
         db: AsyncSession,
-        candidate_ids: set[str],
         state_code: str | None,
         top_k: int = 10,
+        hospital_type: str | None = None,
     ) -> list[ScoredChunk]:
-        # Build WHERE clause
-        state_filter = ""
-        params: dict = {"query": query, "top_k": top_k}
-        if state_code:
-            state_filter = "AND (state_code = :state OR state_code = 'ALL')"
-            params["state"] = state_code
-
-        candidate_filter = ""
-        if candidate_ids:
-            candidate_uuids = [uuid.UUID(cid) for cid in candidate_ids]
-            params["candidates"] = candidate_uuids
-            candidate_filter = "AND chunk_id = ANY(:candidates)"
-
-        sql = text(f"""
-            SELECT chunk_id, chunk_text, 
-                   ts_rank_cd(chunk_text_ts, plainto_tsquery('english', :query)) AS score,
-                   source_law, section_ref, state_code, topic_tags, authority, document_type
-            FROM chunks
-            WHERE chunk_text_ts @@ plainto_tsquery('english', :query)
-              AND chunk_level = 3
-              {state_filter}
-              {candidate_filter}
-            ORDER BY score DESC
-            LIMIT :top_k
-        """)
-        result = await db.execute(sql, params)
-        rows = result.fetchall()
-        return [
-            ScoredChunk(
-                chunk_id=str(row[0]),
-                chunk_text=row[1],
-                score=float(row[2]),
-                source_law=row[3],
-                section_ref=row[4],
-                state_code=row[5],
-                topic_tags=row[6] or [],
-                authority=row[7],
-                document_type=row[8],
-            )
-            for row in rows
-        ]
+        # A question rarely has all its words in one passage, so "and" becomes "or"
+        words = func.plainto_tsquery(literal_column("'english'"), query)
+        any_word = cast(func.replace(cast(words, Text), "&", "|"), TSQUERY)
+        score = func.ts_rank_cd(Chunk.chunk_text_ts, any_word)
+        return await _search(
+            db, score, score.desc(), state_code, hospital_type, top_k,
+            Chunk.chunk_text_ts.bool_op("@@")(any_word),
+        )
 
 
 class DenseRetriever:
-    async def _search(
+    async def _by_distance(
         self,
         query_embedding: list[float],
         db: AsyncSession,
-        candidate_ids: set[str],
         state_code: str | None,
+        hospital_type: str | None,
         top_k: int,
         *filters,
     ) -> list[ScoredChunk]:
         distance = Chunk.embedding.cosine_distance(query_embedding)
-        stmt = select(Chunk, (1 - distance).label("score")).where(Chunk.chunk_level == 3, *filters)
-        if state_code:
-            stmt = stmt.where(Chunk.state_code.in_([state_code, "ALL"]))
-        if candidate_ids:
-            stmt = stmt.where(Chunk.chunk_id.in_([uuid.UUID(cid) for cid in candidate_ids]))
-
-        result = await db.execute(stmt.order_by(distance).limit(top_k))
-        return [
-            ScoredChunk(
-                chunk_id=str(chunk.chunk_id),
-                chunk_text=chunk.chunk_text,
-                score=float(score),
-                source_law=chunk.source_law,
-                section_ref=chunk.section_ref,
-                state_code=chunk.state_code,
-                topic_tags=chunk.topic_tags or [],
-                authority=chunk.authority,
-                document_type=chunk.document_type,
-            )
-            for chunk, score in result
-        ]
+        return await _search(db, 1 - distance, distance, state_code, hospital_type, top_k, *filters)
 
     async def retrieve_dense(
         self,
         query_embedding: list[float],
         db: AsyncSession,
-        candidate_ids: set[str],
         state_code: str | None,
         top_k: int,
+        hospital_type: str | None = None,
     ) -> list[ScoredChunk]:
-        return await self._search(query_embedding, db, candidate_ids, state_code, top_k)
+        return await self._by_distance(query_embedding, db, state_code, hospital_type, top_k)
 
     async def retrieve_metadata_filtered(
         self,
         query_embedding: list[float],
         db: AsyncSession,
-        candidate_ids: set[str],
         state_code: str | None,
         topic_tags: list[str],
         top_k: int,
+        hospital_type: str | None = None,
     ) -> list[ScoredChunk]:
         filters = [Chunk.topic_tags.overlap(topic_tags)] if topic_tags else []
-        return await self._search(query_embedding, db, candidate_ids, state_code, top_k, *filters)
+        return await self._by_distance(query_embedding, db, state_code, hospital_type, top_k, *filters)
 
 
 def merge_paths(*path_results: list[ScoredChunk]) -> list[ScoredChunk]:
-    """Union by chunk_id, score = max across paths. Chunks in multiple paths ranked higher."""
+    """
+    Union by chunk_id, ordered by reciprocal rank: the paths' own scores are on different scales.
+    """
     merged: dict[str, ScoredChunk] = {}
-    path_counts: dict[str, int] = {}
+    scores: dict[str, float] = {}
     for path in path_results:
-        for chunk in path:
-            if chunk.chunk_id in merged:
-                merged[chunk.chunk_id].score = max(merged[chunk.chunk_id].score, chunk.score)
-                path_counts[chunk.chunk_id] += 1
-            else:
-                merged[chunk.chunk_id] = chunk
-                path_counts[chunk.chunk_id] = 1
+        for rank, chunk in enumerate(path, start=1):
+            merged.setdefault(chunk.chunk_id, chunk)
+            scores[chunk.chunk_id] = scores.get(chunk.chunk_id, 0.0) + 1 / (RRF_K + rank)
 
-    # Boost score for chunks appearing in multiple paths
-    for cid, count in path_counts.items():
-        if count > 1:
-            merged[cid].score *= (1 + 0.1 * (count - 1))
-
+    for chunk_id, chunk in merged.items():
+        chunk.score = scores[chunk_id]
     return sorted(merged.values(), key=lambda c: c.score, reverse=True)
 
 

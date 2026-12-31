@@ -15,7 +15,7 @@ ROUTER_PROMPT = """Classify this Indian patient rights legal query. Respond ONLY
 {{
   "query_type": "SIMPLE_LOOKUP|MULTI_HOP|MULTI_ENTITY|ENFORCEMENT_COMPLEX",
   "entities": ["list of legal entity names or law names explicitly mentioned"],
-  "topic_tags": ["billing_transparency|medical_records|informed_consent|medical_negligence|insurance_denial|emergency_care|patient_privacy|discharge_rights|referral_rights"],
+  "topic_tags": ["billing_transparency|medical_records|informed_consent|medical_negligence|insurance_denial|emergency_care|patient_privacy|discharge_rights|referral_rights|insurance_claim|financial_help"],
   "state_code": "2-letter code like MH or null if not mentioned",
   "requires_graph": true
 }}

@@ -1,8 +1,11 @@
+import sys
+from datetime import datetime, timezone
 from types import SimpleNamespace
 
 import pytest
 from sqlalchemy import select, text
 
+from app.config import settings
 from app.models.db import Chunk, IngestionLog
 from app.services.ingestion import embedder as embedder_module
 from app.services.ingestion import orchestrator
@@ -296,3 +299,91 @@ async def test_a_phrase_taken_for_a_name_is_masked_only_there(db, document, monk
         f"{PREFIX}[MASTER <NAME_1> <NAME_1> <NAME_1> <NAME_1> BUSINESS] The circular on health insurance.",
         f"{PREFIX}[Records] Signed by the Dr. <NAME_1> <NAME_1> shall keep records. The Hospital may charge.",
     ]
+
+
+# --- upload details -----------------------------------------------------------
+
+@pytest.fixture
+def admin(monkeypatch, auth):
+    monkeypatch.setattr(settings, "ADMIN_USER_IDS", "admin-1")
+    return auth("admin-1")
+
+
+def guessing_wrong(monkeypatch):
+    """The chat model names another state and law than the person uploading did."""
+    async def complete(messages, system_prompt="", *, json_mode=False, **kwargs):
+        if json_mode:
+            return ('{"source_law": "Guessed Act", "state_code": "KA", "section_ref": "7", '
+                    '"effective_date": "2019-03-01"}')
+        return "A summary."
+
+    monkeypatch.setattr(llm_service, "complete", complete)
+
+
+FORM = {"state_code": "MH", "source_law": "Real Act", "source_url": "https://example.org/real.pdf"}
+PDF = {"file": ("law.pdf", b"made-up file", "application/pdf")}
+
+
+async def test_upload_details_beat_the_models_guess_on_every_level(client, admin, db, document, monkeypatch):
+    guessing_wrong(monkeypatch)
+    embed_returning(monkeypatch, 768)
+
+    r = await client.post("/api/v1/ingest", data=FORM, files=PDF, headers=admin)
+
+    assert r.status_code == 200
+    stored = await chunks(db)
+    assert [c.chunk_level for c in stored] == [1, 2, 3]
+    assert [(c.state_code, c.source_law) for c in stored] == [("MH", "Real Act")] * 3
+    log = (await db.execute(select(IngestionLog))).scalar_one()
+    assert log.source_url == "https://example.org/real.pdf"
+    leaf = stored[-1]
+    assert leaf.section_ref == "7"  # what the form does not give is kept
+    assert leaf.effective_date == datetime(2019, 3, 1, tzinfo=timezone.utc)
+    assert (leaf.heading, leaf.quote) == ("Discharge", "A patient may leave before the bill is settled.")
+
+
+async def test_an_unreadable_date_from_the_model_is_left_empty(db, document, monkeypatch):
+    async def complete(messages, system_prompt="", *, json_mode=False, **kwargs):
+        return '{"effective_date": "not known"}' if json_mode else "A summary."
+
+    monkeypatch.setattr(llm_service, "complete", complete)
+    embed_returning(monkeypatch, 768)
+
+    await ingest(db, document)
+
+    assert await statuses(db) == ["complete"]
+    assert [c.effective_date for c in await chunks(db)] == [None] * 3
+
+
+@pytest.mark.parametrize("missing", ["state_code", "source_url"])
+async def test_upload_needs_a_state_and_a_link(client, admin, db, missing):
+    form = {name: value for name, value in FORM.items() if name != missing}
+
+    for data in (form, {**form, missing: ""}):
+        r = await client.post("/api/v1/ingest", data=data, files=PDF, headers=admin)
+        assert r.status_code == 422
+    assert await statuses(db) == []
+
+
+async def test_web_ingestion_needs_a_state_and_stores_its_link(client, admin, db, document, monkeypatch):
+    class FakeFirecrawl:
+        def __init__(self, api_key):
+            pass
+
+        def scrape_url(self, url, params):
+            return {"markdown": "Made-up page"}
+
+    monkeypatch.setitem(sys.modules, "firecrawl", SimpleNamespace(FirecrawlApp=FakeFirecrawl))
+    monkeypatch.setattr(settings, "FIRECRAWL_API_KEY", "test-key")
+    guessing_wrong(monkeypatch)
+    embed_returning(monkeypatch, 768)
+    url = "https://nmc.org.in/made-up"
+
+    r = await client.post("/api/v1/ingest/firecrawl", json={"url": url}, headers=admin)
+    assert r.status_code == 422
+    r = await client.post("/api/v1/ingest/firecrawl", json={"url": url, "state_code": "MH"}, headers=admin)
+
+    assert r.status_code == 200
+    assert [c.state_code for c in await chunks(db)] == ["MH"] * 3
+    log = (await db.execute(select(IngestionLog))).scalar_one()
+    assert log.source_url == url

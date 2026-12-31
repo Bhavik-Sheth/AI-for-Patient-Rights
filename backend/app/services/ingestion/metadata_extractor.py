@@ -17,7 +17,7 @@ Schema:
   "source_law": "exact act/regulation name or null",
   "section_ref": "section number/clause or null",
   "state_code": "2-letter state code like MH/KA, 'ALL' for central laws, or null if unclear",
-  "topic_tags": ["array from: informed_consent, medical_records, billing_transparency, medical_negligence, insurance_denial, emergency_care, patient_privacy, discharge_rights, referral_rights"],
+  "topic_tags": ["array from: informed_consent, medical_records, billing_transparency, medical_negligence, insurance_denial, emergency_care, patient_privacy, discharge_rights, referral_rights, insurance_claim, financial_help"],
   "authority": "enforcement body name or null",
   "enforcement_level": "central or state or district or hospital_level or null",
   "document_type": "statute or case_law or regulation or charter or standard",
