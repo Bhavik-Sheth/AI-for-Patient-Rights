@@ -1,6 +1,21 @@
-from pydantic import BaseModel, ConfigDict
-from typing import List, Optional, Dict, Any
+from pydantic import AfterValidator, BaseModel, ConfigDict
+from typing import Annotated, List, Optional, Dict, Any
 from datetime import datetime
+
+MAX_VARIABLES = 100
+MAX_VALUE_LENGTH = 4000
+MAX_NAME_LENGTH = 200  # each word of a name becomes a redaction pattern
+
+def _check_variables(variables: Dict[str, Any]) -> Dict[str, Any]:
+    if len(variables) > MAX_VARIABLES:
+        raise ValueError(f"At most {MAX_VARIABLES} variables are allowed")
+    for key, value in variables.items():
+        limit = MAX_NAME_LENGTH if key.endswith("_name") else MAX_VALUE_LENGTH
+        if len(str(value)) > limit:
+            raise ValueError(f"A variable is longer than {limit} characters")
+    return variables
+
+DraftVariables = Annotated[Dict[str, Any], AfterValidator(_check_variables)]
 
 class DraftVariableSchema(BaseModel):
     key: str
@@ -36,10 +51,10 @@ class ComplaintDraftDetail(BaseModel):
 class DraftCreateRequest(BaseModel):
     template_id: str
     case_id: str
-    variables: Optional[Dict[str, Any]] = None
+    variables: Optional[DraftVariables] = None
 
 class DraftUpdateRequest(BaseModel):
-    variables: Optional[Dict[str, Any]] = None
+    variables: Optional[DraftVariables] = None
     action: Optional[str] = None # 'finalize'
 
 class DraftStatusUpdateRequest(BaseModel):
