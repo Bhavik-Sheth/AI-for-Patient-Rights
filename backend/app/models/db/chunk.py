@@ -1,4 +1,4 @@
-from sqlalchemy import Column, String, Integer, DateTime, ForeignKey, Text, JSON, Computed
+from sqlalchemy import Column, String, Integer, DateTime, ForeignKey, Text, JSON, Computed, Index
 from sqlalchemy.dialects.postgresql import UUID, ARRAY, TSVECTOR
 from sqlalchemy.sql import func
 from app.models.db.base import Base
@@ -6,6 +6,10 @@ import uuid
 
 class Chunk(Base):
     __tablename__ = "chunks"
+    __table_args__ = (
+        Index("ix_chunks_text_ts", "chunk_text_ts", postgresql_using="gin"),
+        Index("ix_chunks_level", "chunk_level"),
+    )
     
     chunk_id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     source_doc_id = Column(UUID(as_uuid=True), ForeignKey("ingestion_logs.job_id"), nullable=True) # Will define ingestion_logs.job_id

@@ -61,3 +61,7 @@ stitch.*
 temp/
 tmp/
 *.log
+
+# Backend tests and Alembic config are part of the project
+!backend/tests/**/test_*.py
+!backend/alembic.ini

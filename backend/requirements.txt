@@ -27,3 +27,11 @@ firecrawl-py
 # WeasyPrint (Phase 4 PDF export)
 weasyprint
 minio
+
+# Imported by the app
+jinja2
+email-validator
+
+# Tests
+pytest
+pytest-asyncio
