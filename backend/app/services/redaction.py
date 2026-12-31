@@ -4,23 +4,46 @@ from collections.abc import AsyncIterator, Sequence
 
 _DEVANAGARI_DIGITS = str.maketrans("०१२३४५६७८९", "0123456789")
 
+# Numbers never join across lines
+_GAP = r"[ \t\xa0-]?"
+# Marathi attaches suffixes to numbers and names ("9876543210ला"), so only ASCII ends them
+_END = r"(?![A-Za-z0-9_])"
+# Devanagari letters and vowel signs, without the full stop (danda) or digits
+_DEVANAGARI = r"\u0900-\u0963\u0971-\u097F"
+_DEVANAGARI_WORD = rf"[{_DEVANAGARI}\u200c\u200d]+"
+# A capitalised word or an initial, but not a currency
+_LATIN_WORD = r"(?!(?:Rs|INR)(?![A-Za-z]))[A-Z](?:[A-Za-z'’]+|\.)?"
+
 # Each pattern's "v" group is the span that gets replaced.
 _PATTERNS = [
-    ("EMAIL", re.compile(r"(?P<v>[\w.+-]+@[\w-]+(?:\.[\w-]+)+)")),
-    # Policy, claim and member numbers. The value must contain a digit.
+    ("EMAIL", re.compile(r"(?P<v>[\w.+-]+@[\w-]+(?:\.[\w-]+)+)", re.ASCII)),
+    # Policy, claim and member numbers. The value must contain a digit and not be an amount or a date.
     ("ID", re.compile(
-        r"\b(?:policy|claim|member|UHID|TPA)\s*(?:no|number|id)\b(?:\s+is\b)?[\s.:#-]*"
-        r"(?P<v>(?=[\w/.-]*\d)[A-Z0-9](?:[\w/.-]*[A-Z0-9])?)",
+        r"(?:\b(?:policy|claim|member|TPA)[ \t]*(?:(?:no|number|id)\b|(?=[:#]))"
+        r"|\bUHID(?:[ \t]*(?:no|number|id))?(?![A-Za-z])"
+        r"|(?:पॉलिसी|क्लेम)[ \t]*(?:क्रमांक|नंबर|संख्या|(?=[:#])))"
+        r"(?:\s+is\b)?[\s.:#-]*"
+        r"(?P<v>(?!(?:Rs|INR)(?![A-Za-z]))(?!\d{1,3},\d{2,3})"
+        r"(?!\d{1,2}[-/.]\d{1,2}[-/.](?:\d{4}|\d{2})(?![A-Z0-9/-]))"
+        r"(?:(?-i:[A-Z]{1,4})[ \t]+)?"
+        r"(?=[A-Z0-9_/.-]*\d)[A-Z0-9](?:[A-Z0-9_/.-]*[A-Z0-9])?)",
         re.IGNORECASE,
     )),
     # Indian mobile numbers
-    ("PHONE", re.compile(r"(?<![\w+])(?P<v>(?:(?:\+91|91|0)[\s-]?)?[6-9]\d{4}[\s-]?\d{5})(?!\w)")),
+    ("PHONE", re.compile(
+        rf"(?<![A-Za-z0-9_+])(?P<v>(?:(?:\+91|91|0){_GAP})?[6-9]\d{{4}}{_GAP}\d{{5}}){_END}"
+    )),
     # Aadhaar
-    ("ID", re.compile(r"(?<!\w)(?P<v>\d{4}[\s-]?\d{4}[\s-]?\d{4})(?!\w)")),
+    ("ID", re.compile(rf"(?<![A-Za-z0-9_])(?P<v>\d{{4}}{_GAP}\d{{4}}{_GAP}\d{{4}}){_END}")),
     # Names that follow a title
     ("NAME", re.compile(
         r"\b(?i:mr|mrs|ms|miss|master|dr|smt|shri|sri|shrimati|kum|kumari)(?:\.[ \t]*|[ \t]+)"
-        r"(?P<v>[A-Z](?:[A-Za-z'’]+|\.)?(?:(?:[ \t]+|(?<=\.))[A-Z](?:[A-Za-z'’]+|\.)?){0,3})"
+        rf"(?P<v>{_LATIN_WORD}(?:(?:[ \t]+|(?<=\.)){_LATIN_WORD}){{0,3}})"
+    )),
+    # "सौ" and "कु" need their dot: "सौ" alone means a hundred
+    ("NAME", re.compile(
+        rf"(?<![{_DEVANAGARI}])(?:(?:श्रीमती|श्री|डॉ)(?:\.[ \t]*|[ \t]+)|(?:सौ|कु)\.[ \t]*)"
+        rf"(?P<v>{_DEVANAGARI_WORD}(?:[ \t]+{_DEVANAGARI_WORD})?)"
     )),
 ]
 
@@ -31,13 +54,16 @@ _PARTIAL_PLACEHOLDER = re.compile(r"<[A-Z]*_?\d*\Z")
 
 def redact(texts: Sequence[str], names: Sequence[str] = ()) -> tuple[list[str], dict[str, str]]:
     """Return the redacted texts and a placeholder -> original mapping shared by all of them."""
+    # Each known name, and each part of it that is long enough to stand alone
+    known = []
+    for name in names:
+        parts = name.split()
+        if parts:
+            known.append(r"\s+".join(map(re.escape, parts)))
+        known += [re.escape(part) for part in parts if len(part) >= 3]
     patterns = _PATTERNS + [
-        ("NAME", re.compile(
-            r"(?<!\w)(?P<v>" + r"\s+".join(map(re.escape, name.split())) + r")(?!\w)",
-            re.IGNORECASE,
-        ))
-        for name in names
-        if name.strip()
+        ("NAME", re.compile(rf"(?<!\w)(?P<v>{name}){_END}", re.IGNORECASE))
+        for name in known
     ]
     placeholders: dict[str, str] = {}  # original -> placeholder
     counts: dict[str, int] = {}
