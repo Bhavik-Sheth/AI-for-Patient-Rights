@@ -6,7 +6,7 @@ from fastapi.responses import JSONResponse
 
 from app.agent.limits import BodyLimit
 from app.config import settings
-from app.routers import agent, auth, query, cases, notifications, enforcement, suggested_actions, drafts, attachments, export, ingestion, wiki
+from app.routers import agent, auth, case_files, query, cases, notifications, enforcement, suggested_actions, drafts, attachments, export, ingestion, wiki
 from app.services.storage_service import storage_service
 
 @asynccontextmanager
@@ -40,6 +40,7 @@ app.add_middleware(
 )
 
 app.include_router(agent.router, prefix=f"{settings.API_V1_STR}/agent")
+app.include_router(case_files.router, prefix=f"{settings.API_V1_STR}/case-files")
 app.include_router(auth.router, prefix=f"{settings.API_V1_STR}/users", tags=["auth"])
 app.include_router(cases.router, prefix=f"{settings.API_V1_STR}/cases", tags=["cases"])
 app.include_router(query.router, prefix=f"{settings.API_V1_STR}/query", tags=["query"])

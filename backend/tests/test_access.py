@@ -8,6 +8,7 @@ from app.services.query_pipeline import QueryPipeline
 from app.services.storage_service import storage_service
 
 CASE = "/api/v1/cases/{case_id}"
+CASE_FILE = "/api/v1/case-files/{case_id}"
 
 # Every route with {case_id}
 SWEEP = [
@@ -30,6 +31,8 @@ SWEEP = [
     ("PATCH", CASE + "/enforcement/steps/{step_id}"),
     ("POST", CASE + "/suggest-actions"),
     ("POST", CASE + "/acknowledge"),
+    ("GET", CASE_FILE),
+    ("PUT", CASE_FILE),
 ]
 
 
