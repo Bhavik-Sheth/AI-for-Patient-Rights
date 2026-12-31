@@ -1,0 +1,4 @@
+{"type":"status","stage":"understanding"}
+{"type":"status","stage":"searching"}
+{"type":"status","stage":"checking"}
+{"type":"claim","claim":{"id":"c1","kind":"right","text":{"en":"The hospital cannot keep a patient back because the bill is unpaid.","hi":"बिल बाकी होने के कारण अस्पताल मरीज़ को रोक कर नहीं रख सकता।"},"quote":"SAMPLE TEXT, not the official wording: a patient shall not be detained in a hospital for non-payment of dues.","hours":null,"source":{"chunk_id":"sample-1","title":"Sample source (not a real document)","section":"Sample section","url":"https://example.org/sample-source","checked_on":"2026-12-31"}}}
