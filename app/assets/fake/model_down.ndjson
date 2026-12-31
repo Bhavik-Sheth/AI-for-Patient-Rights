@@ -1,0 +1,3 @@
+{"type":"status","stage":"understanding"}
+{"type":"error","code":"model_unavailable"}
+{"type":"done","reason":"error"}
