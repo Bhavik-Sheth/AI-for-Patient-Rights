@@ -16,7 +16,7 @@ class EnforcementStep(Base):
     
     step_order = Column(Integer, nullable=False)
     action_description = Column(Text, nullable=False)
-    deadline_days = Column(Integer, nullable=False)
+    deadline_days = Column(Integer, nullable=True)  # null: no legal time limit
     template_id = Column(String, nullable=True)
     legal_basis = Column(JSON, nullable=True)
 

@@ -5,6 +5,14 @@ from pgvector.sqlalchemy import Vector
 from app.models.db.base import Base
 import uuid
 
+
+def citation_url(source_url: str | None, page: int | None) -> str | None:
+    """The link to show for a passage, opened at its page when the source is a PDF."""
+    if source_url and page and source_url.lower().endswith(".pdf"):
+        return f"{source_url}#page={page}"
+    return source_url
+
+
 class Chunk(Base):
     __tablename__ = "chunks"
     __table_args__ = (
@@ -32,6 +40,15 @@ class Chunk(Base):
     embedding_model = Column(String, nullable=False)
     
     embedding = Column(Vector(768), nullable=False)
+
+    heading = Column(Text, nullable=True)
+    page = Column(Integer, nullable=True)  # page of the source PDF
+    applies_to = Column(ARRAY(String), nullable=True)  # private, charitable, government; null means all
     
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+    @property
+    def quote(self) -> str:
+        """The source's own words: the text without the "[heading] " added for search."""
+        return self.chunk_text.removeprefix(f"[{self.heading}] ")
