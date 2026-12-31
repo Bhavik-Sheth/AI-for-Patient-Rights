@@ -1,7 +1,7 @@
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
-    PROJECT_NAME: str = "NyayaSwasth API"
+    PROJECT_NAME: str = "ArogyaOne API"
     VERSION: str = "1.0.0"
     API_V1_STR: str = "/api/v1"
     
@@ -10,9 +10,9 @@ class Settings(BaseSettings):
     ADMIN_USER_IDS: str = ""  # comma-separated Supabase user ids
     
     # DB
-    POSTGRES_USER: str = "nyaya"
-    POSTGRES_PASSWORD: str = "nyaya_dev"
-    POSTGRES_DB: str = "nyayaswasth"
+    POSTGRES_USER: str = "arogyaone"
+    POSTGRES_PASSWORD: str = "arogyaone_dev"
+    POSTGRES_DB: str = "arogyaone"
     POSTGRES_HOST: str = "localhost"
     POSTGRES_PORT: int = 5432
     
@@ -32,13 +32,13 @@ class Settings(BaseSettings):
     MINIO_ACCESS_KEY: str = "minioadmin"
     MINIO_SECRET_KEY: str = "minioadmin"
     MINIO_USE_SSL: bool = False
-    MINIO_ATTACHMENTS_BUCKET: str = "nyayaswasth-attachments"
-    MINIO_EXPORTS_BUCKET: str = "nyayaswasth-exports"
+    MINIO_ATTACHMENTS_BUCKET: str = "arogyaone-attachments"
+    MINIO_EXPORTS_BUCKET: str = "arogyaone-exports"
 
     # Phase 5 — Qdrant
     QDRANT_HOST: str = "localhost"
     QDRANT_PORT: int = 6333
-    QDRANT_COLLECTION: str = "nyayaswasth_chunks"
+    QDRANT_COLLECTION: str = "arogyaone_chunks"
 
     # Phase 5 — NIM Embeddings & Reranker
     NVIDIA_NIM_EMBEDDING_MODEL: str = "nvidia/nv-embedqa-e5-v5"

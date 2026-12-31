@@ -109,7 +109,7 @@ class PdfService:
         
         export_id = str(uuid.uuid4())
         safe_name = "".join([c if c.isalnum() else "_" for c in case.name])
-        filename = f"NyayaSwasth_Case_{safe_name}_{datetime.datetime.now().strftime('%Y%m%d')}.pdf"
+        filename = f"ArogyaOne_Case_{safe_name}_{datetime.datetime.now().strftime('%Y%m%d')}.pdf"
         storage_key = f"cases/{case_id}/exports/{export_id}.pdf"
         
         await storage_service.put_object(settings.MINIO_EXPORTS_BUCKET, storage_key, pdf_bytes, "application/pdf")

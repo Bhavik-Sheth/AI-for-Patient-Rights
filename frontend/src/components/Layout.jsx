@@ -34,7 +34,7 @@ export default function Layout() {
         }
       } else {
         // For anonymous users, check localStorage
-        const hasSeenTour = localStorage.getItem('nyayaswasth_tour_seen');
+        const hasSeenTour = localStorage.getItem('arogyaone_tour_seen');
         if (!hasSeenTour) {
           setTourEnabled(true);
         }
@@ -52,7 +52,7 @@ export default function Layout() {
         console.error("Failed to update onboarding status:", error);
       }
     } else {
-      localStorage.setItem('nyayaswasth_tour_seen', 'true');
+      localStorage.setItem('arogyaone_tour_seen', 'true');
     }
   };
 
@@ -65,7 +65,7 @@ export default function Layout() {
   const tourSteps = [
     {
       element: '.tour-step-brand',
-      intro: 'Welcome to NyayaSwasth! This is your AI-powered legal assistant for patient rights.',
+      intro: 'Welcome to ArogyaOne! This is your AI-powered legal assistant for patient rights.',
     },
     {
       element: '.tour-step-nav',
@@ -100,7 +100,7 @@ export default function Layout() {
           <div className="flex items-center gap-xl">
             <Link to="/app" className="tour-step-brand flex items-center gap-sm text-primary">
               <span className="material-symbols-outlined text-[32px]">balance</span>
-              <h1 className="font-h2 text-h2 font-bold">NyayaSwasth</h1>
+              <h1 className="font-h2 text-h2 font-bold">ArogyaOne</h1>
             </Link>
             <nav className="tour-step-nav hidden md:flex gap-sm">
               {navItems.map((item) => {

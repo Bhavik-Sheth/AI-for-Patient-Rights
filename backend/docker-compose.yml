@@ -13,8 +13,8 @@ services:
   postgres:
     image: pgvector/pgvector:pg16
     environment:
-      POSTGRES_DB: nyayaswasth
-      POSTGRES_USER: nyaya
+      POSTGRES_DB: arogyaone
+      POSTGRES_USER: arogyaone
       POSTGRES_PASSWORD: 1234
     volumes:
       - postgres_data:/var/lib/postgresql/data

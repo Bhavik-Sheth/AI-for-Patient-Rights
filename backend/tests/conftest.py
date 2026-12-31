@@ -19,7 +19,7 @@ def check_test_db_name(name):
 
 # Must be set before anything from `app` is imported: settings and engine are built at import time.
 # TEST_DB_NAME lets parallel runs use separate databases.
-TEST_DB = check_test_db_name(os.environ.get("TEST_DB_NAME") or "nyayaswasth_test")
+TEST_DB = check_test_db_name(os.environ.get("TEST_DB_NAME") or "arogyaone_test")
 os.environ["POSTGRES_DB"] = TEST_DB
 SUPABASE_URL = "https://test.supabase.co"
 os.environ["SUPABASE_URL"] = SUPABASE_URL
