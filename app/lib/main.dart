@@ -6,11 +6,13 @@ import 'app.dart';
 import 'data/agent_api.dart';
 import 'data/case_controller.dart';
 import 'data/case_store.dart';
+import 'data/timers.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // Lets browser tools and screen readers see the screen.
   if (kIsWeb) SemanticsBinding.instance.ensureSemantics();
   final cases = CaseController(createAgentApi(), await CaseStore.open());
+  watchTimers(cases);
   runApp(CaseScope(controller: cases, child: const ArogyaApp()));
 }
