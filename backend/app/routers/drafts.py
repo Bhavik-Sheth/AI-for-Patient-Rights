@@ -4,10 +4,12 @@ from sqlalchemy.future import select
 from sqlalchemy import func
 from typing import Optional, List
 
+from app.access import case_owner, owned_case
 from app.database import get_db
 from app.dependencies import require_auth, UserAuth
 from app.models.db.complaint_template import ComplaintTemplate
 from app.models.db.complaint_draft import ComplaintDraft
+from app.models.db.case import Case
 from app.models.schemas.template import ComplaintTemplateSchema, TemplateListResponse
 from app.models.schemas.draft import (
     DraftCreateRequest, DraftUpdateRequest, DraftStatusUpdateRequest,
@@ -47,6 +49,7 @@ async def create_draft(
     user: UserAuth = Depends(require_auth),
     db: AsyncSession = Depends(get_db)
 ):
+    await owned_case(db, request.case_id, user.user_id)
     try:
         draft = await DraftService.create_draft(
             db, request.case_id, request.template_id, user.user_id, request.variables
@@ -60,7 +63,7 @@ async def update_draft(
     case_id: str,
     draft_id: str,
     request: DraftUpdateRequest,
-    user: UserAuth = Depends(require_auth),
+    case: Case = Depends(case_owner),
     db: AsyncSession = Depends(get_db)
 ):
     try:
@@ -74,7 +77,7 @@ async def update_draft(
 @router.get("/cases/{case_id}/drafts", response_model=dict)
 async def list_drafts(
     case_id: str,
-    user: UserAuth = Depends(require_auth),
+    case: Case = Depends(case_owner),
     db: AsyncSession = Depends(get_db)
 ):
     query = select(ComplaintDraft).filter(ComplaintDraft.case_id == case_id, ComplaintDraft.deleted == False).order_by(ComplaintDraft.created_at.desc())
@@ -103,7 +106,7 @@ async def list_drafts(
 async def get_draft(
     case_id: str,
     draft_id: str,
-    user: UserAuth = Depends(require_auth),
+    case: Case = Depends(case_owner),
     db: AsyncSession = Depends(get_db)
 ):
     draft = await DraftService.get_draft(db, draft_id, case_id)
@@ -116,7 +119,7 @@ async def update_draft_status(
     case_id: str,
     draft_id: str,
     request: DraftStatusUpdateRequest,
-    user: UserAuth = Depends(require_auth),
+    case: Case = Depends(case_owner),
     db: AsyncSession = Depends(get_db)
 ):
     try:
@@ -129,7 +132,7 @@ async def update_draft_status(
 async def delete_draft(
     case_id: str,
     draft_id: str,
-    user: UserAuth = Depends(require_auth),
+    case: Case = Depends(case_owner),
     db: AsyncSession = Depends(get_db)
 ):
     query = select(ComplaintDraft).filter(ComplaintDraft.draft_id == draft_id, ComplaintDraft.case_id == case_id)

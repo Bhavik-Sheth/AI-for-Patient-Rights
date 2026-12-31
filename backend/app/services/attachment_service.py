@@ -6,6 +6,7 @@ from app.models.db.case_attachment import CaseAttachment
 from app.models.db.case import CaseTimelineEvent
 from app.services.storage_service import storage_service
 from app.config import settings
+import posixpath
 import uuid
 
 class AttachmentService:
@@ -24,6 +25,10 @@ class AttachmentService:
             raise HTTPException(status_code=422, detail="Invalid file type")
         if file_size_bytes > AttachmentService.MAX_FILE_SIZE:
             raise HTTPException(status_code=413, detail="File exceeds 10MB limit")
+        # Only the basename: the name becomes part of the storage key
+        original_filename = posixpath.basename(original_filename.replace("\\", "/"))
+        if original_filename in ("", ".", ".."):
+            raise HTTPException(status_code=422, detail="Invalid filename")
         
         result = await db.execute(select(func.sum(CaseAttachment.file_size_bytes)).filter(
             CaseAttachment.case_id == case_id,
@@ -65,17 +70,39 @@ class AttachmentService:
     async def confirm_upload(db: AsyncSession, case_id: str, attachment_id: str, file_size_bytes: int):
         result = await db.execute(select(CaseAttachment).filter(
             CaseAttachment.id == attachment_id,
-            CaseAttachment.case_id == case_id
+            CaseAttachment.case_id == case_id,
+            CaseAttachment.deleted == False
         ))
         att = result.scalars().first()
 
         if not att:
             raise HTTPException(status_code=404, detail="Attachment not found")
 
-        exists = await storage_service.object_exists(settings.MINIO_ATTACHMENTS_BUCKET, att.storage_key)
-        if not exists:
+        # The declared size was only a claim: check what was really uploaded
+        size = await storage_service.object_size(settings.MINIO_ATTACHMENTS_BUCKET, att.storage_key)
+        if size is None:
             raise HTTPException(status_code=400, detail="File not found in MinIO")
 
+        result = await db.execute(select(func.sum(CaseAttachment.file_size_bytes)).filter(
+            CaseAttachment.case_id == case_id,
+            CaseAttachment.deleted == False,
+            CaseAttachment.id != attachment_id
+        ))
+        other_size = result.scalar() or 0
+
+        too_large = None
+        if size > AttachmentService.MAX_FILE_SIZE:
+            too_large = "File exceeds 10MB limit"
+        elif other_size + size > AttachmentService.MAX_CASE_SIZE:
+            too_large = "Case exceeds 50MB total limit"
+        if too_large:
+            await storage_service.delete_object(settings.MINIO_ATTACHMENTS_BUCKET, att.storage_key)
+            att.deleted = True
+            att.deleted_at = func.now()
+            await db.commit()
+            raise HTTPException(status_code=413, detail=too_large)
+
+        att.file_size_bytes = size
         att.upload_confirmed = True
         att.confirmed_at = func.now()
 

@@ -3,13 +3,14 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 from typing import Optional
 
+from app.access import case_owner, owned_case
 from app.database import get_db
 from app.dependencies import require_auth, UserAuth
 from app.models.schemas.enforcement import (
     EnforceRequest, EnforcementPathwayResponse, StepUpdateRequest, StepUpdateResponse
 )
 from app.services.enforcement_service import EnforcementService
-from app.models.db.case import CaseTimelineEvent
+from app.models.db.case import Case, CaseTimelineEvent
 
 router = APIRouter()
 
@@ -19,6 +20,7 @@ async def load_enforcement_pathway(
     user: UserAuth = Depends(require_auth), 
     db: AsyncSession = Depends(get_db)
 ):
+    await owned_case(db, request.case_id, user.user_id)
     pathway = await EnforcementService.resolve_pathway(db, request.grievance_type, request.state_code)
     
     if not pathway:
@@ -45,7 +47,7 @@ async def update_enforcement_step(
     case_id: str, 
     step_id: str, 
     request: StepUpdateRequest, 
-    user: UserAuth = Depends(require_auth), 
+    case: Case = Depends(case_owner), 
     db: AsyncSession = Depends(get_db)
 ):
     progress, next_progress = await EnforcementService.advance_step(
@@ -89,7 +91,7 @@ async def update_enforcement_step(
 @router.get("/cases/{case_id}/enforcement", response_model=Optional[EnforcementPathwayResponse])
 async def get_enforcement(
     case_id: str,
-    user: UserAuth = Depends(require_auth), 
+    case: Case = Depends(case_owner), 
     db: AsyncSession = Depends(get_db)
 ):
     response = await EnforcementService.get_case_enforcement(db, case_id)

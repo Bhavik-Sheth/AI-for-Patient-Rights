@@ -1,35 +1,23 @@
 from typing import Optional
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
+from app.access import owned_case
 from app.models.db.case import Case, CaseTimelineEvent
 from app.models.schemas.case import CaseCreateRequest
 import json
-import logging
-
-logger = logging.getLogger(__name__)
 
 class CaseService:
     @staticmethod
     async def get_or_create_case(
         db: AsyncSession, 
-        user_id: Optional[str], 
+        user_id: str, 
         state_code: str, 
         case_id: Optional[str] = None,
         session_id: Optional[str] = None
     ) -> Case:
         if case_id:
-            query = select(Case).filter(Case.case_id == case_id)
-            if user_id:
-                query = query.filter(Case.user_id == user_id)
-            elif session_id:
-                query = query.filter(Case.session_id == session_id)
+            return await owned_case(db, case_id, user_id)
                 
-            result = await db.execute(query)
-            case = result.scalars().first()
-            if case:
-                return case
-            logger.warning(f"Case {case_id} not found or unauthorized. Creating new case.")
-            
         # Create new case
         new_case = Case(
             user_id=user_id,
