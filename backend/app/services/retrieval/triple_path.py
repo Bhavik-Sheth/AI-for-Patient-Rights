@@ -72,7 +72,8 @@ async def _search(
             topic_tags=chunk.topic_tags or [],
             authority=chunk.authority,
             document_type=chunk.document_type,
-            quote=chunk.quote,
+            # Only a manifest source, which has a title, is cut word for word; an upload's text is the parser's
+            quote=chunk.quote if source and source.title else None,
             url=citation_url(source.source_url, chunk.page) if source else None,
             source_title=source.title if source else None,
             publisher=source.publisher if source else None,
@@ -135,8 +136,10 @@ class DenseRetriever:
         top_k: int,
         hospital_type: str | None = None,
     ) -> list[ScoredChunk]:
-        filters = [Chunk.topic_tags.overlap(topic_tags)] if topic_tags else []
-        return await self._by_distance(query_embedding, db, state_code, hospital_type, top_k, *filters)
+        if not topic_tags:
+            return []  # it would repeat the vector path and count every passage twice
+        tagged = Chunk.topic_tags.overlap(topic_tags)
+        return await self._by_distance(query_embedding, db, state_code, hospital_type, top_k, tagged)
 
 
 def merge_paths(*path_results: list[ScoredChunk]) -> list[ScoredChunk]:

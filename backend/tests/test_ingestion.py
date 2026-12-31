@@ -355,6 +355,25 @@ async def test_an_unreadable_date_from_the_model_is_left_empty(db, document, mon
     assert [c.effective_date for c in await chunks(db)] == [None] * 3
 
 
+async def test_the_state_code_is_tidied(client, admin, db, document, monkeypatch):
+    guessing_wrong(monkeypatch)
+    embed_returning(monkeypatch, 768)
+
+    r = await client.post("/api/v1/ingest", data={**FORM, "state_code": " mh "}, files=PDF, headers=admin)
+
+    assert r.status_code == 200
+    assert [c.state_code for c in await chunks(db)] == ["MH"] * 3
+
+
+async def test_a_blank_state_code_is_refused(client, admin, db):
+    r = await client.post("/api/v1/ingest", data={**FORM, "state_code": "  "}, files=PDF, headers=admin)
+    assert r.status_code == 422
+    body = {"url": "https://nmc.org.in/made-up", "state_code": "  "}
+    r = await client.post("/api/v1/ingest/firecrawl", json=body, headers=admin)
+    assert r.status_code == 422
+    assert await statuses(db) == []
+
+
 @pytest.mark.parametrize("missing", ["state_code", "source_url"])
 async def test_upload_needs_a_state_and_a_link(client, admin, db, missing):
     form = {name: value for name, value in FORM.items() if name != missing}
@@ -381,7 +400,7 @@ async def test_web_ingestion_needs_a_state_and_stores_its_link(client, admin, db
 
     r = await client.post("/api/v1/ingest/firecrawl", json={"url": url}, headers=admin)
     assert r.status_code == 422
-    r = await client.post("/api/v1/ingest/firecrawl", json={"url": url, "state_code": "MH"}, headers=admin)
+    r = await client.post("/api/v1/ingest/firecrawl", json={"url": url, "state_code": "mh "}, headers=admin)
 
     assert r.status_code == 200
     assert [c.state_code for c in await chunks(db)] == ["MH"] * 3
