@@ -13,7 +13,7 @@ from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from app.database import get_db
-from app.dependencies import get_current_user, UserAuth
+from app.dependencies import require_admin, UserAuth
 from app.models.db.ingestion_log import IngestionLog
 from app.services.ingestion.orchestrator import ingestion_orchestrator
 from app.config import settings
@@ -41,7 +41,7 @@ async def ingest_document(
     state_code: Optional[str] = Form(None),
     document_type: Optional[str] = Form("statute"),
     db: AsyncSession = Depends(get_db),
-    user: Optional[UserAuth] = Depends(get_current_user),
+    user: UserAuth = Depends(require_admin),
 ):
     """Upload a PDF/HTML/DOCX document for ingestion into the RAG pipeline."""
     if file.content_type not in ALLOWED_MIMES and not file.filename.endswith((".pdf", ".html", ".docx")):
@@ -78,7 +78,7 @@ async def ingest_document(
 @router.get("/ingest/jobs")
 async def list_ingest_jobs(
     db: AsyncSession = Depends(get_db),
-    user: Optional[UserAuth] = Depends(get_current_user),
+    user: UserAuth = Depends(require_admin),
 ):
     """List all ingestion jobs with their status."""
     result = await db.execute(
@@ -104,7 +104,7 @@ async def list_ingest_jobs(
 async def ingest_from_firecrawl(
     request: FirecrawlIngestRequest,
     db: AsyncSession = Depends(get_db),
-    user: Optional[UserAuth] = Depends(get_current_user),
+    user: UserAuth = Depends(require_admin),
 ):
     """Ingest a document from a whitelisted URL via Firecrawl."""
     whitelist = [w.strip() for w in settings.FIRECRAWL_WHITELIST.split(",")]

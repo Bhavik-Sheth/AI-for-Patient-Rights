@@ -9,7 +9,7 @@ from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, update
 from app.database import get_db
-from app.dependencies import get_current_user, UserAuth
+from app.dependencies import get_current_user, is_admin, require_admin, UserAuth
 from app.models.db.llm_wiki_entry import LlmWikiEntry
 from typing import Optional
 
@@ -31,6 +31,8 @@ async def list_wiki_entries(
     user: Optional[UserAuth] = Depends(get_current_user),
 ):
     """List wiki entries. Defaults to reviewed=True for patient-facing view."""
+    if reviewed is not True and not is_admin(user):
+        raise HTTPException(status_code=403 if user else 401, detail="Admin access required")
     query = select(LlmWikiEntry)
     if reviewed is not None:
         query = query.where(LlmWikiEntry.reviewed == reviewed)
@@ -61,12 +63,14 @@ async def list_wiki_entries(
 async def get_wiki_entry(
     entry_id: str,
     db: AsyncSession = Depends(get_db),
+    user: Optional[UserAuth] = Depends(get_current_user),
 ):
     result = await db.execute(
         select(LlmWikiEntry).where(LlmWikiEntry.id == entry_id)
     )
     entry = result.scalar_one_or_none()
-    if not entry:
+    # An unreviewed entry looks missing, so its existence is not revealed
+    if not entry or not (entry.reviewed or is_admin(user)):
         raise HTTPException(status_code=404, detail="Wiki entry not found")
 
     return {
@@ -88,7 +92,7 @@ async def review_wiki_entry(
     entry_id: str,
     body: WikiReviewRequest,
     db: AsyncSession = Depends(get_db),
-    user: Optional[UserAuth] = Depends(get_current_user),
+    user: UserAuth = Depends(require_admin),
 ):
     """Mark a wiki entry as reviewed (admin action)."""
     result = await db.execute(

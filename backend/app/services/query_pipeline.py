@@ -7,7 +7,6 @@ from app.services.case_service import CaseService
 from app.services.retrieval.retrieval_service import retrieval_service
 from app.services.prompt_service import PromptService
 from app.services.llm_service import LLMUnavailable, llm_service
-from app.services.wiki_service import wiki_service
 from datetime import datetime, timezone
 import uuid
 
@@ -142,20 +141,6 @@ class QueryPipeline:
             )
             await CaseService.update_case_metadata(db, case_id, grievance_type)
             await db.commit()
-
-            # 7. Wiki write check — if synthesis contains novel content
-            if chunks and mean_confidence >= 0.5:
-                synthesis = parsed_response.get("legal_basis", [])
-                if synthesis:
-                    synthesis_text = json.dumps(synthesis, ensure_ascii=False)
-                    await wiki_service.maybe_write(
-                        db=db,
-                        title=f"Query synthesis: {request.query[:80]}",
-                        content=synthesis_text,
-                        source_chunk_ids=[c.chunk_id for c in chunks[:5]],
-                        confidence=mean_confidence,
-                        topic_tags=retrieval_result.router_output.topic_tags if retrieval_result.router_output else [],
-                    )
 
         except json.JSONDecodeError as e:
             # Never log the reply itself: it holds the restored personal details
