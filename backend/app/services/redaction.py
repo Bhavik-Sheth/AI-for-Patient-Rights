@@ -14,19 +14,40 @@ _DEVANAGARI_WORD = rf"[{_DEVANAGARI}\u200c\u200d]+"
 # A capitalised word or an initial, but not a currency
 _LATIN_WORD = r"(?!(?:Rs|INR)(?![A-Za-z]))[A-Z](?:[A-Za-z'’]+|\.)?"
 
+_NOT_AMOUNT_OR_DATE = (
+    r"(?!(?:Rs|INR)(?![A-Za-z]))(?!\d{1,3},\d{2,3})"
+    r"(?!(?:\d{1,2}[-/.]\d{1,2}[-/.](?:\d{4}|\d{2})|\d{4}[-/.]\d{1,2}[-/.]\d{1,2})(?![A-Z0-9/-]))"
+)
+# Letters before a space, as in "MH 88231"
+_SPACED_PREFIX = r"(?-i:[A-Z]{1,4})[ \t]+"
+_ID_TOKEN = r"[A-Z0-9](?:[A-Z0-9_/.-]*[A-Z0-9])?"
+# A number followed by one of these is a fact the model needs, not an ID
+_UNITS = (
+    r"days?|hours?|hrs?|weeks?|months?|years?|yrs?|percent|%|rupees?|rs|inr|lakhs?|lacs?|crores?|cr|thousand"
+    r"|दिन|दिवस|तास|घंटे|महीने|महिने|साल|वर्ष|रुपये|रुपए|रुपया|लाख|हजार|करोड़|कोटी"
+)
+
 # Each pattern's "v" group is the span that gets replaced.
 _PATTERNS = [
     ("EMAIL", re.compile(r"(?P<v>[\w.+-]+@[\w-]+(?:\.[\w-]+)+)", re.ASCII)),
-    # Policy, claim and member numbers. The value must contain a digit and not be an amount or a date.
+    # Policy, claim and member numbers after an explicit label ("claim no", "UHID")
     ("ID", re.compile(
-        r"(?:\b(?:policy|claim|member|TPA)[ \t]*(?:(?:no|number|id)\b|(?=[:#]))"
+        r"(?:\b(?:policy|claim|member|TPA)[ \t]*(?:no|number|id)\b"
         r"|\bUHID(?:[ \t]*(?:no|number|id))?(?![A-Za-z])"
-        r"|(?:पॉलिसी|क्लेम)[ \t]*(?:क्रमांक|नंबर|संख्या|(?=[:#])))"
+        r"|(?:पॉलिसी|क्लेम)[ \t]*(?:क्रमांक|नंबर|संख्या))"
         r"(?:\s+is\b)?[\s.:#-]*"
-        r"(?P<v>(?!(?:Rs|INR)(?![A-Za-z]))(?!\d{1,3},\d{2,3})"
-        r"(?!\d{1,2}[-/.]\d{1,2}[-/.](?:\d{4}|\d{2})(?![A-Z0-9/-]))"
-        r"(?:(?-i:[A-Z]{1,4})[ \t]+)?"
-        r"(?=[A-Z0-9_/.-]*\d)[A-Z0-9](?:[A-Z0-9_/.-]*[A-Z0-9])?)",
+        rf"(?P<v>{_NOT_AMOUNT_OR_DATE}(?:{_SPACED_PREFIX})?(?=[A-Z0-9_/.-]*\d){_ID_TOKEN})",
+        re.IGNORECASE,
+    )),
+    # A bare "claim:" is often followed by ordinary facts, so the value must look like an ID
+    # (a letter before a digit, a "/", or 6+ digits) and be on the same line
+    ("ID", re.compile(
+        r"(?:\b(?:policy|claim|member|TPA)|पॉलिसी|क्लेम)[ \t]*[:#][ \t.:#-]*"
+        rf"(?P<v>{_NOT_AMOUNT_OR_DATE}"
+        rf"(?:{_SPACED_PREFIX}(?=(?:[/.-]*\d){{4}})"
+        r"|(?=[0-9_/.-]*[A-Z][A-Z_/.-]*\d|[A-Z0-9_.-]*/[A-Z0-9_/.-]*?\d|(?:[A-Z_/.-]*\d){6}))"
+        rf"{_ID_TOKEN})"
+        rf"(?![A-Z0-9_]|[/.-][A-Z0-9])(?![ \t]*(?:{_UNITS})(?![A-Za-z]))",
         re.IGNORECASE,
     )),
     # Indian mobile numbers

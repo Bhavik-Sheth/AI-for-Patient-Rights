@@ -78,6 +78,9 @@ def test_known_name_with_attached_suffix():
     ("पॉलिसी क्रमांक P/123456/01/2026", "पॉलिसी क्रमांक <ID_1>"),
     ("क्लेम नंबर: 445566", "क्लेम नंबर: <ID_1>"),
     ("पॉलिसी संख्या ४४५५६६", "पॉलिसी संख्या <ID_1>"),
+    ("Claim: 20261234", "Claim: <ID_1>"),
+    ("Claim: MH88231.", "Claim: <ID_1>."),
+    ("क्लेम: MH 88231", "क्लेम: <ID_1>"),
 ])
 def test_more_policy_and_id_forms(text, expected):
     _check(text, expected)
@@ -85,6 +88,12 @@ def test_more_policy_and_id_forms(text, expected):
 
 @pytest.mark.parametrize("keep", [
     "Claim: Rs 50000", "Claim: Rs.50000", "Claim: 1,50,000", "Policy: 17-12-2026", "Claim: on 5th May",
+    "Claim: 30 days", "TPA: 15 days", "Claim: 24 hours", "Policy: 2 years waiting period",
+    "Claim: 50000 rupees", "क्लेम: 50000", "Claim: 12.5 lakh", "Claim: 2026-12-17", "Claim: 5th May 2026",
+    "Reasons for rejecting the claim:\n1. Pre-existing disease",
+    # 6+ digits or a '/', but followed by a unit or currency word
+    "Claim: 150000 rupees", "Claim: 5000000 rupees", "क्लेम: 150000 रुपये", "Claim: 5/12 months",
+    "Claim: 50000/- only", "Claim:\n445566",
 ])
 def test_labels_do_not_swallow_amounts_or_dates(keep):
     _check(keep, keep)
