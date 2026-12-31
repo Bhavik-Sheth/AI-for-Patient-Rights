@@ -261,3 +261,12 @@ async def test_restore_stream_split_placeholder():
 async def test_restore_stream_does_not_hold_a_plain_less_than():
     out = await _stream(["stay < 24 hours", " and <"], {})
     assert out == ["stay < 24 hours", " and ", "<"]
+
+
+@pytest.mark.parametrize("text,secret", [
+    ("my policy number was HDFC12345678", "HDFC12345678"),
+    ("claim number was CLM-2026-88231 and denied", "CLM-2026-88231"),
+])
+def test_ids_after_number_was(text, secret):
+    (out,), _ = redact([text])
+    assert secret not in out

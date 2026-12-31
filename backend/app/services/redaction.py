@@ -73,7 +73,7 @@ _PATTERNS = [
         r"(?:\b(?:policy|claim|member|TPA)[ \t]*(?:no|number|id)\b"
         r"|\bUHID(?:[ \t]*(?:no|number|id))?(?![A-Za-z])"
         r"|(?:पॉलिसी|क्लेम)[ \t]*(?:क्रमांक|नंबर|संख्या))"
-        r"(?:\s+is\b)?[\s.:#-]*"
+        r"(?:\s+(?:is|was)\b)?[\s.:#-]*"
         rf"(?P<v>(?=[A-Z0-9]){_NOT_AMOUNT_OR_DATE}(?:{_SPACED_PREFIX})?(?=[A-Z0-9_/.-]{{0,40}}\d){_ID_TOKEN})",
         re.IGNORECASE,
     )),
