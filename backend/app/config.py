@@ -8,6 +8,7 @@ class Settings(BaseSettings):
     # Auth
     SUPABASE_URL: str = ""
     ADMIN_USER_IDS: str = ""  # comma-separated Supabase user ids
+    CORS_ORIGINS: str = "http://localhost:5173,http://127.0.0.1:5173"  # comma-separated
     
     # DB
     POSTGRES_USER: str = "nyaya"
