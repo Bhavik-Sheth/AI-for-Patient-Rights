@@ -3,7 +3,7 @@ import pytest
 from conftest import check_test_db_name
 
 
-@pytest.mark.parametrize("name", ["nyayaswasth_test", "nyayaswasth_test_t2"])
+@pytest.mark.parametrize("name", ["arogyaone_test", "arogyaone_test_t2"])
 def test_guard_accepts_test_database_names(name):
     assert check_test_db_name(name) == name
 
@@ -11,13 +11,13 @@ def test_guard_accepts_test_database_names(name):
 @pytest.mark.parametrize(
     "name",
     [
-        "nyayaswasth",
-        "nyayaswasth --test",
-        "nyayaswasth/*test*/",
-        "nyayaswasth;test",
-        "nyayaswasth_latest",
-        "nyayaswasth_TEST",
-        "nyayaswasth_test\n",
+        "arogyaone",
+        "arogyaone --test",
+        "arogyaone/*test*/",
+        "arogyaone;test",
+        "arogyaone_latest",
+        "arogyaone_TEST",
+        "arogyaone_test\n",
         "",
     ],
 )

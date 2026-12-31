@@ -1,4 +1,4 @@
-# NyayaSwasth Integration Instructions
+# ArogyaOne Integration Instructions
 
 The frontend and backend are now integrated. Follow these steps to run the application.
 

@@ -405,7 +405,7 @@ async def test_unparseable_reply_is_not_logged(db, monkeypatch, fake_create, cap
 
     logged = [r.getMessage() for r in caplog.records if r.name == "app.services.query_pipeline"]
     length = len("Dear Asha Rao, we will call 9876543210")
-    assert logged == [f"Failed to parse LLM output at position 0, reply length {length}"]
+    assert logged == [f"Failed to parse LLM output, reply length {length}"]
 
 
 class ProviderError(Exception):

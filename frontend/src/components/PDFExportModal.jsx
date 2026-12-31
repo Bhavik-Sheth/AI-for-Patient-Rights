@@ -141,7 +141,7 @@ export default function PDFExportModal({ caseId, onClose }) {
               <div className="w-full h-full flex flex-col gap-sm text-[9px] text-on-surface-variant overflow-y-auto pr-1">
                 {/* Header */}
                 <div className="border-b border-outline-variant/50 pb-sm mb-xs flex justify-between items-end flex-shrink-0">
-                  <div className="font-bold text-[14px] text-primary">NyayaSwasth Report</div>
+                  <div className="font-bold text-[14px] text-primary">ArogyaOne Report</div>
                   <div className="text-[8px] uppercase text-on-surface-variant/80">Confidential Legal Summary</div>
                 </div>
 

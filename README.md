@@ -1,6 +1,8 @@
-# NyayaSwasth: AI for Patient Rights
+# ArogyaOne: AI for Patient Rights
 
-NyayaSwasth is an AI-powered legal assistant designed to empower patients by helping them understand their rights, navigate legal complexities, and draft official complaints or notices when facing medical grievances.
+ArogyaOne is an AI-powered legal assistant designed to empower patients by helping them understand their rights, navigate legal complexities, and draft official complaints or notices when facing medical grievances.
+
+> **Direction:** the project is moving to a mobile app with an AI case agent. See [docs/CONTEXT.md](docs/CONTEXT.md) for the full picture and [docs/architecture.md](docs/architecture.md) for what to build first. The rest of this file describes the current web app.
 
 ## Features
 
@@ -14,7 +16,7 @@ NyayaSwasth is an AI-powered legal assistant designed to empower patients by hel
 
 - **Frontend**: React, Vite, Tailwind CSS
 - **Backend**: FastAPI (Python)
-- **Database**: SQLite (via Alembic & SQLAlchemy)
+- **Database**: PostgreSQL with pgvector (via Alembic & SQLAlchemy), plus Redis, MinIO and Qdrant
 - **AI/LLM**: Integrated LLM RAG Pipeline
 
 ## Quickstart
@@ -31,11 +33,15 @@ Follow these steps to run the application locally.
    source venv/bin/activate  # On Windows use `venv\Scripts\activate`
    pip install -r requirements.txt
    ```
-3. **Database Migration (Optional but recommended):**
+3. **Start the services** (needs Docker). First copy `.env.example` to `.env` if you don't have one, and fill it in.
+   ```bash
+   docker compose up -d postgres redis minio qdrant
+   ```
+4. **Database Migration:**
    ```bash
    alembic upgrade head
    ```
-4. **Run the API:**
+5. **Run the API:**
    ```bash
    uvicorn app.main:app --reload
    ```

@@ -1,18 +1,19 @@
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
-    PROJECT_NAME: str = "NyayaSwasth API"
+    PROJECT_NAME: str = "ArogyaOne API"
     VERSION: str = "1.0.0"
     API_V1_STR: str = "/api/v1"
     
     # Auth
     SUPABASE_URL: str = ""
     ADMIN_USER_IDS: str = ""  # comma-separated Supabase user ids
+    CORS_ORIGINS: str = "http://localhost:5173,http://127.0.0.1:5173"  # comma-separated
     
     # DB
-    POSTGRES_USER: str = "nyaya"
-    POSTGRES_PASSWORD: str = "nyaya_dev"
-    POSTGRES_DB: str = "nyayaswasth"
+    POSTGRES_USER: str = "arogyaone"
+    POSTGRES_PASSWORD: str = "arogyaone_dev"
+    POSTGRES_DB: str = "arogyaone"
     POSTGRES_HOST: str = "localhost"
     POSTGRES_PORT: int = 5432
     
@@ -31,8 +32,8 @@ class Settings(BaseSettings):
     MINIO_ACCESS_KEY: str = "minioadmin"
     MINIO_SECRET_KEY: str = "minioadmin"
     MINIO_USE_SSL: bool = False
-    MINIO_ATTACHMENTS_BUCKET: str = "nyayaswasth-attachments"
-    MINIO_EXPORTS_BUCKET: str = "nyayaswasth-exports"
+    MINIO_ATTACHMENTS_BUCKET: str = "arogyaone-attachments"
+    MINIO_EXPORTS_BUCKET: str = "arogyaone-exports"
 
     # Phase 5 — Firecrawl
     FIRECRAWL_API_KEY: str = ""

@@ -1,6 +1,6 @@
-# Frontend Context: NyayaSwasth Legal Assistant
+# Frontend Context: ArogyaOne Legal Assistant
 
-This document outlines the current state, functionality, and future requirements of the NyayaSwasth frontend application.
+This document outlines the current state, functionality, and future requirements of the ArogyaOne frontend application.
 
 ## 1. Endpoints Needed (Mocked/Expected)
 

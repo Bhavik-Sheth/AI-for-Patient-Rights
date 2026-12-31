@@ -64,7 +64,7 @@ export default function Landing() {
       <header className="w-full h-20 flex items-center bg-surface shadow-[8px_8px_16px_#E3DED1,-8px_-8px_16px_#FFFFFF]">
         <div className="flex justify-between items-center px-gutter w-full max-w-screen-xl mx-auto">
           <div className="font-h3 text-h3 font-bold text-primary">
-            NyayaSwasth
+            ArogyaOne
           </div>
           <div>
             <Link to="/sign-in" className="px-md py-sm rounded-lg text-primary font-body-md font-bold hover:opacity-80 transition-opacity">Login</Link>

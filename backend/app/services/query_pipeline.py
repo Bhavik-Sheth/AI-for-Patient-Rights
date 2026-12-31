@@ -142,11 +142,9 @@ class QueryPipeline:
             await CaseService.update_case_metadata(db, case_id, grievance_type)
             await db.commit()
 
-        except json.JSONDecodeError as e:
+        except json.JSONDecodeError:
             # Never log the reply itself: it holds the restored personal details
-            logger.error(
-                f"Failed to parse LLM output at position {e.pos}, reply length {len(full_response_text)}"
-            )
+            logger.error(f"Failed to parse LLM output, reply length {len(full_response_text)}")
             query_log = QueryLog(
                 case_id=case_id,
                 user_query=request.query,
