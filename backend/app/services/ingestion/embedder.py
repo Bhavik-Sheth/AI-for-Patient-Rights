@@ -38,8 +38,8 @@ class Embedder:
         return (await self._embed_with_retry([QUERY_PREFIX + text]))[0]
 
     async def embed_documents(self, texts: list[str]) -> list[list[float]]:
-        """Embed texts to be searched."""
-        inputs = [DOCUMENT_PREFIX + text for text in texts]
+        """Embed texts to be searched, with personal details redacted."""
+        inputs = [DOCUMENT_PREFIX + redact([text])[0][0] for text in texts]
         embeddings: list[list[float]] = []
         for i in range(0, len(inputs), BATCH_SIZE):
             embeddings.extend(await self._embed_with_retry(inputs[i: i + BATCH_SIZE]))
@@ -58,7 +58,8 @@ class Embedder:
                 error = f"{type(e).__name__} (status {getattr(e, 'status_code', None)})"
                 if attempt == ATTEMPTS - 1:
                     logger.error(f"Embedding failed after {ATTEMPTS} attempts: {error}")
-                    raise EmbeddingError("Embedding call failed") from e
+                    # from None: a logged traceback would print the provider's error too
+                    raise EmbeddingError("Embedding call failed") from None
                 wait = 2 ** attempt
                 logger.warning(f"Embedding attempt {attempt + 1} failed: {error}, retrying in {wait}s")
                 await asyncio.sleep(wait)

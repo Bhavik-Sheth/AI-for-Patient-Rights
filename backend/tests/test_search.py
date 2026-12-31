@@ -13,6 +13,7 @@ from app.services.llm_service import llm_service
 from app.services.retrieval.coarse_retriever import coarse_retriever
 from app.services.retrieval.retrieval_service import retrieval_service
 from app.services.retrieval.triple_path import dense_retriever, sparse_retriever
+from app.services.retrieval.wiki_retriever import wiki_retriever
 
 
 def vector(*values):
@@ -28,17 +29,21 @@ CENTRAL_TEXT = "No person may be confined to secure a debt."
 
 
 @pytest.fixture
-def fake_models(monkeypatch):
-    async def embed_query(text, names=()):
-        return QUERY_VECTOR
-
+def fake_llm(monkeypatch):
     async def complete(messages, system_prompt="", *, json_mode=False, **kwargs):
         if json_mode:  # the router
             return '{"query_type": "SIMPLE_LOOKUP", "topic_tags": ["discharge_rights"]}'
         return json.dumps([{"index": i, "score": 0.9} for i in range(20)])  # CRAG
 
-    monkeypatch.setattr(embedder, "embed_query", embed_query)
     monkeypatch.setattr(llm_service, "complete", complete)
+
+
+@pytest.fixture
+def fake_models(monkeypatch, fake_llm):
+    async def embed_query(text, names=()):
+        return QUERY_VECTOR
+
+    monkeypatch.setattr(embedder, "embed_query", embed_query)
 
 
 async def index_section(db, state_code, *children):
@@ -216,3 +221,43 @@ def test_client_makes_one_request_per_attempt():
     # The SDK's own retries would multiply the three attempts
     assert embedder.client.max_retries == 0
     assert str(embedder.client.base_url) == "https://api.sarvam.ai/v2/"
+
+
+# --- when embedding fails -----------------------------------------------------
+
+@pytest.fixture
+def echoing_outage(monkeypatch, no_wait):
+    """The provider refuses, and its error repeats what was sent."""
+    async def create(*, model, input):
+        raise RuntimeError(f"provider rejected: {input}")
+
+    monkeypatch.setattr(embedder.client.embeddings, "create", create)
+
+
+async def test_embedding_error_never_logs_the_query(db, fake_llm, echoing_outage, caplog):
+    await retrieval_service.retrieve_full("locked in ward seven", "MH", db)
+
+    assert "Embedding failed" in caplog.text
+    assert "provider rejected" not in caplog.text
+    assert "query: locked in ward seven" not in caplog.text
+
+
+async def test_embedding_outage_still_runs_full_text_search(db, fake_llm, echoing_outage, monkeypatch):
+    matching = "A patient detained over an unpaid bill may complain."
+    await index_section(db, "MH", (matching, vector(1.0), []), (CHUNK_TEXT, vector(1.0), []))
+    needing_a_vector = []
+
+    async def record(*args, **kwargs):
+        needing_a_vector.append(args)
+        return []
+
+    monkeypatch.setattr(coarse_retriever, "shortlist", record)
+    monkeypatch.setattr(dense_retriever, "retrieve_dense", record)
+    monkeypatch.setattr(dense_retriever, "retrieve_metadata_filtered", record)
+    monkeypatch.setattr(wiki_retriever, "retrieve", record)
+
+    result = await retrieval_service.retrieve_full(QUERY, "MH", db)
+
+    assert found(result) == [matching]
+    assert result.mean_confidence == pytest.approx(0.9)  # still scored
+    assert needing_a_vector == []

@@ -9,7 +9,7 @@ import logging
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from sqlalchemy.ext.asyncio import AsyncSession
-from app.services.ingestion.embedder import embedder
+from app.services.ingestion.embedder import EmbeddingError, embedder
 from app.services.retrieval.router import query_router, RouterOutput
 from app.services.retrieval.coarse_retriever import coarse_retriever
 from app.services.retrieval.triple_path import (
@@ -55,26 +55,34 @@ class RetrievalService:
             router_output = await query_router.classify(query, state_code, names=names)
             logger.info(f"Query type: {router_output.query_type}, tags: {router_output.topic_tags}")
 
-            # Step 2: Embed query
-            query_embedding = await embedder.embed_query(query, names=names)
+            # Step 2: Embed query. Without a vector only the full-text path can run
+            try:
+                query_embedding = await embedder.embed_query(query, names=names)
+            except EmbeddingError as e:
+                logger.warning(f"No query embedding, searching by full text only: {e}")
+                query_embedding = None
 
             # Step 3: Coarse retrieval (L2 shortlist)
-            candidate_ids = await self._in_savepoint(
-                db, coarse_retriever.shortlist(query_embedding, db, state_code)
-            ) or set()
+            candidate_ids: set[str] = set()
+            if query_embedding:
+                candidate_ids = await self._in_savepoint(
+                    db, coarse_retriever.shortlist(query_embedding, db, state_code)
+                ) or set()
 
             # Step 4: Triple-path retrieval, one after another: a session runs one query at a time
             path1 = await self._in_savepoint(db, sparse_retriever.retrieve(
                 query, db, candidate_ids, state_code, top_k=10
             ))
-            path2 = await self._in_savepoint(db, dense_retriever.retrieve_dense(
-                query_embedding, db, candidate_ids, state_code, top_k=settings.RETRIEVAL_TOP_K
-            ))
-            path3 = await self._in_savepoint(db, dense_retriever.retrieve_metadata_filtered(
-                query_embedding, db, candidate_ids, state_code,
-                topic_tags=router_output.topic_tags,
-                top_k=settings.RETRIEVAL_TOP_K // 2,
-            ))
+            path2 = path3 = None
+            if query_embedding:
+                path2 = await self._in_savepoint(db, dense_retriever.retrieve_dense(
+                    query_embedding, db, candidate_ids, state_code, top_k=settings.RETRIEVAL_TOP_K
+                ))
+                path3 = await self._in_savepoint(db, dense_retriever.retrieve_metadata_filtered(
+                    query_embedding, db, candidate_ids, state_code,
+                    topic_tags=router_output.topic_tags,
+                    top_k=settings.RETRIEVAL_TOP_K // 2,
+                ))
 
             merged = merge_paths(path1 or [], path2 or [], path3 or [])
 
@@ -85,9 +93,11 @@ class RetrievalService:
             crag_result = await crag.score(query, top, names=names)
 
             # Step 7: Wiki retrieval
-            wiki_entries = await wiki_retriever.retrieve(
-                query_embedding, db, wiki_fallback_mode=crag_result.wiki_fallback_mode
-            )
+            wiki_entries = []
+            if query_embedding:
+                wiki_entries = await wiki_retriever.retrieve(
+                    query_embedding, db, wiki_fallback_mode=crag_result.wiki_fallback_mode
+                )
 
             return RetrievalResult(
                 chunks=crag_result.accepted,

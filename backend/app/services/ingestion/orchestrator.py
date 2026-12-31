@@ -7,7 +7,8 @@ import hashlib
 import logging
 import asyncio
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
+from app.models.db.chunk import Chunk
 from app.models.db.ingestion_log import IngestionLog
 from app.services.ingestion.parser import DocumentParser
 from app.services.ingestion.chunker import HierarchicalChunker
@@ -154,6 +155,8 @@ class IngestionOrchestrator:
         except Exception as e:
             logger.error(f"[{job_id}] Ingestion failed: {e}", exc_info=True)
             await db.rollback()  # a failed statement leaves the session unusable
+            # The indexer has committed by now if a later step failed; a retry would add them again
+            await db.execute(delete(Chunk).where(Chunk.source_doc_id == uuid.UUID(job_id)))
             await db.execute(
                 update(IngestionLog)
                 .where(IngestionLog.job_id == uuid.UUID(job_id))

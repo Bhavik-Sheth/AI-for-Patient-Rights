@@ -383,10 +383,6 @@ async def test_query_redacts_name_in_wiki_context(db, monkeypatch, fake_create, 
 
 
 async def test_query_writes_no_wiki_entry(db, monkeypatch, fake_create):
-    async def fake_embed(text):
-        return [0.0] * 1024
-
-    monkeypatch.setattr(embedder, "embed_single", fake_embed)
     await _case_for_asha(db)
     # Two sources and high confidence: everything a wiki write used to need
     chunks = [

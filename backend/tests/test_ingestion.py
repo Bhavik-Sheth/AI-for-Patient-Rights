@@ -1,3 +1,5 @@
+from types import SimpleNamespace
+
 import pytest
 from sqlalchemy import select, text
 
@@ -113,3 +115,60 @@ async def test_file_completed_twice_is_still_skipped(db, document, monkeypatch):
     await ingest(db, document)
 
     assert await statuses(db) == ["complete", "complete"]
+
+
+async def test_failure_after_indexing_leaves_no_chunks(db, document, tmp_path, monkeypatch):
+    embed_returning(monkeypatch, 768)
+    other = tmp_path / "other.pdf"
+    other.write_bytes(b"another made-up file")
+    await ingest(db, str(other))
+
+    async def broken_graph(db, chunks):
+        await db.execute(text("SELECT * FROM no_such_table"))
+
+    with monkeypatch.context() as broken:
+        broken.setattr(orchestrator.graph_builder, "extract_and_store", broken_graph)
+        await ingest(db, document)
+    assert await statuses(db) == ["complete", "failed"]
+    assert len(await chunks(db)) == 3  # the other document's
+
+    await ingest(db, document)
+    assert await statuses(db) == ["complete", "failed", "complete"]
+    assert len(await chunks(db)) == 6
+
+
+async def test_personal_details_are_redacted_before_embedding(db, document, monkeypatch):
+    # No full stop after the title: the chunker would split "Dr." from the name
+    written = "Dr Asha Rao told the family to call 9876543210."
+    section = ParsedSection(heading="Discharge", text=written)
+    monkeypatch.setattr(orchestrator.parser, "parse", lambda *a: ParsedDocument(sections=[section]))
+    sent = []
+
+    async def create(*, model, input):
+        sent.extend(input)
+        data = [SimpleNamespace(index=i, embedding=[1.0] * 768) for i in range(len(input))]
+        return SimpleNamespace(data=data)
+
+    monkeypatch.setattr(embedder.client.embeddings, "create", create)
+
+    await ingest(db, document)
+
+    assert sent[-1] == "title: none | text: [Discharge] Dr <NAME_1> told the family to call <PHONE_1>."
+    assert (await chunks(db))[-1].chunk_text == f"[Discharge] {written}"
+
+
+async def test_embedding_error_never_logs_the_document(db, document, monkeypatch, caplog):
+    async def create(*, model, input):
+        raise RuntimeError(f"provider rejected: {input}")
+
+    async def no_wait(seconds):
+        pass
+
+    monkeypatch.setattr(embedder.client.embeddings, "create", create)
+    monkeypatch.setattr(embedder_module.asyncio, "sleep", no_wait)
+
+    await ingest(db, document)
+
+    assert await statuses(db) == ["failed"]
+    assert "Ingestion failed" in caplog.text
+    assert "provider rejected" not in caplog.text
