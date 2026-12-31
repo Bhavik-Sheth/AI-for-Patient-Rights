@@ -8,6 +8,7 @@ import 'package:arogyaone/data/case_store.dart';
 import 'package:arogyaone/data/events.dart';
 import 'package:arogyaone/data/models.dart';
 import 'package:arogyaone/features/intake/intake_screen.dart';
+import 'package:arogyaone/features/ladder/ladder_screen.dart';
 import 'package:arogyaone/features/situation/situation_screen.dart';
 import 'package:arogyaone/platform/notifier.dart';
 import 'package:arogyaone/platform/photo_picker.dart';
@@ -394,7 +395,12 @@ void main() {
         findsOneWidget,
       );
       expect(notes.requests, 0);
-      await tap(tester, 'Where to complain');
+      // The timer's own button, not the link further down.
+      final next = find.widgetWithText(FilledButton, 'Where to complain');
+      await tester.ensureVisible(next);
+      await tester.pumpAndSettle();
+      await tester.tap(next);
+      await tester.pumpAndSettle();
       expect(cases.file.timers.single.state, 'fired');
     });
 
@@ -520,6 +526,14 @@ void main() {
       await tap(tester, 'Save');
       expect(cases.file.facts.billAmount, 12500);
     });
+  });
+
+  testWidgets('links the escalation steps with no timer run out', (
+    tester,
+  ) async {
+    await open(tester);
+    await tap(tester, 'Where to complain');
+    expect(find.byType(LadderScreen), findsOneWidget);
   });
 
   testWidgets('lists the documents of the case', (tester) async {

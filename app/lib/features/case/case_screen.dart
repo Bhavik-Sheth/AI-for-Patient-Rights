@@ -121,7 +121,9 @@ class _Documents extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SectionTitle(l10n.documentsTitle),
-        if (file.deskCards.isEmpty && file.drafts.isEmpty)
+        if (file.deskCards.isEmpty &&
+            file.drafts.isEmpty &&
+            file.ladder.isEmpty)
           Text(l10n.documentsEmpty),
         for (final card in file.deskCards)
           link(
@@ -135,6 +137,8 @@ class _Documents extends StatelessWidget {
             l10n.savedDraft(draft.subject),
             '/draft/${draft.id}',
           ),
+        if (file.ladder.isNotEmpty)
+          link(Icons.stairs, l10n.ladderTitle, '/ladder'),
       ],
     );
   }
