@@ -12,11 +12,18 @@ class FakeServer {
   final uploads = <String, List<int>>{};
   final confirmed = <String>{};
 
+  /// Attachment rows not deleted. Confirmed or not, each counts towards the
+  /// case's size limit.
+  final rows = <String>{};
+  int created = 0;
+
   /// Every request fails to connect.
   bool offline = false;
 
   /// The file storage refuses the bytes of a photo.
   bool refuseUploads = false;
+  bool refuseConfirm = false;
+  bool refuseDelete = false;
 
   late final client = MockClient(_handle);
 
@@ -72,14 +79,21 @@ class FakeServer {
     if (!cases.containsKey(parts[1])) {
       return _json({'detail': 'Case not found'}, 404);
     }
+    if (request.method == 'DELETE') {
+      if (refuseDelete) return http.Response('', 500);
+      rows.remove(parts[3]);
+      return http.Response('', 204);
+    }
     if (parts[3] == 'upload-url') {
-      final id = 'attachment-${uploads.length + 1}';
+      final id = 'attachment-${++created}';
+      rows.add(id);
       return _json({
         'attachment_id': id,
         'upload_url': 'http://files.test/$id',
       });
     }
     final id = _body(request)['attachment_id'] as String;
+    if (refuseConfirm) return http.Response('', 500);
     if (!uploads.containsKey(id)) return _json({'detail': 'Not found'}, 400);
     confirmed.add(id);
     return _json({'attachment_id': id});

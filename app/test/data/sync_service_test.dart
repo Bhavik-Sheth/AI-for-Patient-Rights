@@ -159,6 +159,42 @@ void main() {
     expect(account.unsaved, isFalse);
   });
 
+  for (final step in ['PUT', 'confirm']) {
+    test('repeated $step failures leave no attachment rows behind', () async {
+      await saveGuestCase();
+      server
+        ..refuseUploads = step == 'PUT'
+        ..refuseConfirm = step == 'confirm';
+
+      await signIn();
+      await later();
+      // Stops the retries, so none is half way through.
+      await account.signOut(removeCopy: false);
+
+      expect(server.created, greaterThan(1));
+      expect(server.rows, isEmpty);
+    });
+  }
+
+  test('a row that cannot be deleted is deleted before trying again', () async {
+    await saveGuestCase();
+    server
+      ..refuseUploads = true
+      ..refuseDelete = true;
+
+    await signIn();
+    await later();
+    expect(server.created, 1);
+
+    server
+      ..refuseUploads = false
+      ..refuseDelete = false;
+    await later();
+    expect(server.rows, server.confirmed);
+    expect(server.rows, hasLength(1));
+    expect(cases.file.timeline.single.attachmentId, server.rows.single);
+  });
+
   test('a file the server does not take is left on the device', () async {
     final photoId = await store.savePhoto(Uint8List.fromList([1, 2, 3]));
     cases.put(guestCase(photoId: photoId), open: true);

@@ -207,25 +207,39 @@ class SyncService {
     if (bytes == null || type == null) return false;
 
     final path = '/cases/$caseId/attachments';
+    // Each upload-url call makes a row that counts towards the case's size
+    // limit, so what an earlier attempt left is deleted first.
+    final pending = 'attachment:$photoId';
+    await _deletePending(path, pending);
     final upload = await _send('POST', '$path/upload-url', {
       'original_filename': '$photoId.${type.split('/').last}',
       'file_type': type,
       'file_size_bytes': bytes.length,
     });
-    // A signed address of the file storage: the sign-in token stays out of it.
-    final stored = await _client
-        .put(
-          Uri.parse(upload['upload_url'] as String),
-          headers: {'Content-Type': type},
-          body: bytes,
-        )
-        .timeout(timeout);
-    if (stored.statusCode >= 300) throw SyncFailure(stored.statusCode);
     final attachmentId = upload['attachment_id'] as String;
-    await _send('POST', '$path/confirm', {
-      'attachment_id': attachmentId,
-      'file_size_bytes': bytes.length,
-    });
+    await cases.store.setSetting(pending, attachmentId);
+    try {
+      // A signed address of the file storage: the sign-in token stays out of it.
+      final stored = await _client
+          .put(
+            Uri.parse(upload['upload_url'] as String),
+            headers: {'Content-Type': type},
+            body: bytes,
+          )
+          .timeout(timeout);
+      if (stored.statusCode >= 300) throw SyncFailure(stored.statusCode);
+      await _send('POST', '$path/confirm', {
+        'attachment_id': attachmentId,
+        'file_size_bytes': bytes.length,
+      });
+    } catch (_) {
+      try {
+        await _deletePending(path, pending);
+      } catch (_) {
+        // It stays pending, and is deleted before the next attempt.
+      }
+      rethrow;
+    }
 
     final file = cases.load(caseId);
     if (file == null) return false;
@@ -242,26 +256,46 @@ class SyncService {
         ],
       ),
     );
+    await cases.store.setSetting(pending, null);
     return true;
   }
 
+  /// Deletes the attachment remembered under [key], if there is one.
+  Future<void> _deletePending(String path, String key) async {
+    final id = cases.store.getSetting(key) as String?;
+    if (id == null) return;
+    final response = await _request('DELETE', '$path/$id');
+    // 404: it is gone already.
+    if (response.statusCode != 204 && response.statusCode != 404) {
+      throw SyncFailure(response.statusCode);
+    }
+    await cases.store.setSetting(key, null);
+  }
+
   Future<Json> _send(String method, String path, [Json? body]) async {
+    final response = await _request(method, path, body);
+    if (response.statusCode != 200) throw SyncFailure(response.statusCode);
+    return jsonDecode(utf8.decode(response.bodyBytes)) as Json;
+  }
+
+  Future<http.Response> _request(
+    String method,
+    String path, [
+    Json? body,
+  ]) async {
     final request = http.Request(method, Uri.parse('$baseUrl$path'))
       ..headers['Authorization'] = 'Bearer $token';
     if (body != null) {
       request.headers['Content-Type'] = 'application/json';
       request.body = jsonEncode(body);
     }
-    final http.Response response;
     try {
-      response = await http.Response.fromStream(
+      return await http.Response.fromStream(
         await _client.send(request).timeout(timeout),
       ).timeout(timeout);
     } on Exception {
       throw const SyncFailure();
     }
-    if (response.statusCode != 200) throw SyncFailure(response.statusCode);
-    return jsonDecode(utf8.decode(response.bodyBytes)) as Json;
   }
 
   String _key(String id) => 'sync:$id';
