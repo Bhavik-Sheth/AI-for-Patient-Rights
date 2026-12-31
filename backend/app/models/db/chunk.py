@@ -1,4 +1,4 @@
-from sqlalchemy import Column, String, Integer, DateTime, ForeignKey, Text, JSON, Computed, Index
+from sqlalchemy import Column, String, Integer, Boolean, DateTime, ForeignKey, Text, JSON, Computed, Index
 from sqlalchemy.dialects.postgresql import UUID, ARRAY, TSVECTOR
 from sqlalchemy.sql import func
 from pgvector.sqlalchemy import Vector
@@ -44,6 +44,7 @@ class Chunk(Base):
     heading = Column(Text, nullable=True)
     page = Column(Integer, nullable=True)  # page of the source PDF
     applies_to = Column(ARRAY(String), nullable=True)  # private, charitable, government; null means all
+    in_force = Column(Boolean, nullable=True)  # only a passage marked True may back a claim
     
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())

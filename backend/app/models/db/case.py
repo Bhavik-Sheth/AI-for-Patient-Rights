@@ -1,4 +1,5 @@
-from sqlalchemy import Column, String, DateTime, ForeignKey, Text, Boolean
+from sqlalchemy import Column, String, Integer, DateTime, ForeignKey, Text, Boolean
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.sql import func
 from sqlalchemy.orm import relationship
 from app.models.db.base import Base
@@ -18,6 +19,8 @@ class Case(Base):
     hospital_type = Column(String, nullable=True)
     grievance_type = Column(String, nullable=True)
     status = Column(String, default="active")
+    case_file = Column(JSONB(none_as_null=True), nullable=True)  # the app's CaseFile, once saved to an account
+    file_version = Column(Integer, nullable=False, default=0, server_default="0")
     last_activity = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())
