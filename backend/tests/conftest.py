@@ -1,12 +1,24 @@
 import os
+import re
 import subprocess
 import sys
+from pathlib import Path
+
+BACKEND_DIR = Path(__file__).resolve().parents[1]
+
+
+def check_test_db_name(name):
+    """The name goes unquoted into DROP DATABASE, so allow only a plain identifier marked as a test database."""
+    if not re.fullmatch(r"[a-z0-9_]+", name) or "test" not in name.split("_"):
+        raise RuntimeError(
+            f"TEST_DB_NAME must use only a-z, 0-9 and _, with 'test' as a whole word, got {name!r}"
+        )
+    return name
+
 
 # Must be set before anything from `app` is imported: settings and engine are built at import time.
 # TEST_DB_NAME lets parallel runs use separate databases.
-TEST_DB = os.environ.get("TEST_DB_NAME") or "nyayaswasth_test"
-# This database gets dropped, so refuse anything not named as a test database
-assert "test" in TEST_DB, f"TEST_DB_NAME must contain 'test', got {TEST_DB!r}"
+TEST_DB = check_test_db_name(os.environ.get("TEST_DB_NAME") or "nyayaswasth_test")
 os.environ["POSTGRES_DB"] = TEST_DB
 
 import asyncpg
@@ -38,7 +50,7 @@ async def test_database():
         await conn.close()
 
     result = subprocess.run(
-        [sys.executable, "-m", "alembic", "upgrade", "head"], capture_output=True, text=True
+        [sys.executable, "-m", "alembic", "upgrade", "head"], cwd=BACKEND_DIR, capture_output=True, text=True
     )
     assert result.returncode == 0, result.stdout + result.stderr
     yield
