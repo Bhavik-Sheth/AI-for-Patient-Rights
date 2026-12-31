@@ -40,12 +40,12 @@ I, {{patient_name}}, residing at {{patient_address}}, am writing to formally lod
 
 {{complaint_description}}
 
-As per the Charter of Patient Rights issued by the Ministry of Health and Family Welfare (MoHFW) and the Clinical Establishments Act, patients have a right to access their medical records and discharge summaries. The denial of these documents constitutes a violation of these rights and a deficiency in service.
+Under Regulation 1.3.2 of the Indian Medical Council (Professional Conduct, Etiquette and Ethics) Regulations, 2002, a request for medical records made by a patient or authorised attendant is to be acknowledged and the documents issued within 72 hours.
 
 Therefore, I request the following relief:
 {{relief_sought}}
 
-I kindly request you to acknowledge receipt of this letter and take immediate action. I look forward to hearing from you within 7 days.
+I kindly request you to acknowledge receipt of this letter and to issue the records within 72 hours.
 
 Sincerely,
 {{patient_name}}
