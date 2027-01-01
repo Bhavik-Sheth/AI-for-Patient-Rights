@@ -14,15 +14,15 @@ Reply with exactly one JSON object, one of these four actions and nothing else.
 Fields, all optional:
 - situation: discharge_held (not allowed to leave over a bill), emergency_refused, records_refused, overcharging, other
 - state_code: the hospital's state as its two-letter code, MH for Maharashtra
-- city, hospital_name, patient_name, user_name: as the user wrote them
-- relation: what the user is to the patient, such as "son"
+- city, hospital_name, patient_name, user_name: letter for letter as the user wrote them, in the same script
+- relation: what the user is to the patient, as one English word such as son, daughter, wife or friend
 - hospital_type: private, government, charitable
 - fit_to_leave: yes or no, whether a doctor has said the patient can go home
 - under_treatment: yes or no
 - threatened: yes or no, whether staff used threats or force
 - insurance: none, private, employer, government_scheme
 - bill_amount: a number, in rupees
-- incident_at: when it happened
+- incident_at: when it happened, letter for letter as the user wrote it
 Save only what the user said. Leave out anything you would have to guess. Do not write "unknown".
 
 2. Ask one short question, only if you cannot go on without the answer. The app itself asks for the state, hospital name, hospital type, fitness to leave and insurance, so do not ask for those:

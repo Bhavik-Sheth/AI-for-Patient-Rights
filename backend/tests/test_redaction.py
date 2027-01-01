@@ -242,25 +242,102 @@ def test_short_name_parts_are_ignored():
     _check("Om and Li met Shah", "Om and Li met <NAME_1>", names=["Om Li Shah"])
 
 
-def test_crafted_names_do_not_multiply_the_searches(monkeypatch):
-    """What one request can hold: 22 names of 200 characters, each of many short parts."""
-    names = [" ".join(f"{n:02}{chr(97 + part % 26)}{part}" for part in range(33)) for n in range(22)]
-    searches = []
-    compile_pattern = re.compile
-    monkeypatch.setattr(re, "compile", lambda *args: searches.append(args) or compile_pattern(*args))
-
-    (out,), _ = redact([f"Is {names[3]} there?"], names=[*names, *names, *(name.upper() for name in names)])
-
-    assert out == "Is <NAME_1> there?"
-    assert len(searches) <= 22 * 9  # each whole name and 8 of its parts
+def _crafted_names() -> dict[str, list[str]]:
+    """What one request can hold: 22 names of 200 characters."""
+    return {
+        "many parts": [" ".join(f"{n:02}{chr(97 + part % 26)}{part}" for part in range(33)) for n in range(22)],
+        "one letter": ["a " * 99 + chr(98 + n) for n in range(22)],
+        "one long word": ["a" * (200 - n) for n in range(22)],
+        "a shared start": [" ".join("a" * k for k in range(3, 19)) + chr(98 + n) for n in range(22)],
+    }
 
 
-def test_a_name_with_more_parts_than_are_tried_alone_is_replaced_whole():
+@pytest.mark.parametrize("kind", _crafted_names())
+@pytest.mark.parametrize("unit", ["a ", "aaa ", "a", "01b1 "])
+def test_crafted_names_cannot_hold_up_the_server(kind, unit):
+    text = (unit * 60_000)[:60_000]
+    start = time.perf_counter()
+    redact([text])
+    without = time.perf_counter() - start
+
+    start = time.perf_counter()
+    redact([text], names=_crafted_names()[kind])
+
+    assert time.perf_counter() - start < without + 0.5
+
+
+def test_names_are_never_made_into_patterns(monkeypatch):
+    def compiled(*args):
+        raise AssertionError("a pattern was built from a request")
+
+    monkeypatch.setattr(re, "compile", compiled)
+
+    assert redact(["Is Asha Rao there?"], names=["Asha Rao", "(a+)+$"])[0] == ["Is <NAME_1> there?"]
+
+
+def test_every_part_of_a_long_name_is_replaced():
     name = "Alpha Bravo Charlie Delta Echo Foxtrot Golf Hotel India Juliet"
 
-    (out,), _ = redact([f"Is {name} there?"], names=[name])
+    (whole, last), _ = redact([f"Is {name} there?", "Juliet left"], names=[name])
 
-    assert out == "Is <NAME_1> there?"
+    assert (whole, last) == ("Is <NAME_1> there?", "<NAME_2> left")
+
+
+@pytest.mark.parametrize("secret,text", [
+    ("ABCDE1234F", "PAN is ABCDE1234F, thanks"),
+    ("ABC1234567", "voter card ABC1234567"),
+    ("12-3456-7890-1234", "ABHA 12-3456-7890-1234"),
+    ("02225551234", "call 02225551234 please"),
+    ("(022) 2555 1234", "call (022) 2555 1234 please"),
+    ("25551234", "Phone: 25551234"),
+    ("IP/2026/4471", "Admission no. IP/2026/4471 is his"),
+    ("4471", "IPD No: 4471"),
+    ("88231", "MRN 88231"),
+    ("88231", "भर्ती क्रमांक 88231"),
+    ("12/03/1961", "DOB: 12/03/1961"),
+    ("12 March 1961", "He was born on 12 March 1961."),
+    ("12/03/1961", "जन्म तारीख: 12/03/1961"),
+    ("Flat 3, S. V. Road, Andheri West, Mumbai 400058", "Address: Flat 3, S. V. Road, Andheri West, Mumbai 400058\nBill 5000"),
+    ("14 Made-up Lane, Pune", "We are residing at 14 Made-up Lane, Pune. They refused"),
+    ("फ्लैट 3, गांधी मार्ग, पुणे", "पता: फ्लैट 3, गांधी मार्ग, पुणे। बिल बाकी है"),
+    ("Ramesh Patil", "My father Ramesh Patil is being held"),
+    ("Sunita", "patient Sunita was refused"),
+    ("vikram patil", "my name is vikram patil and they refuse"),
+    ("Vikram Patil", "Name: Vikram Patil"),
+    ("रमेश पाटील", "मेरे पिता रमेश पाटील को रोक रखा है"),
+    ("सुनीता पाटील", "मेरा नाम सुनीता पाटील है"),
+    ("सुनील", "माझे नाव सुनील आहे"),
+])
+def test_details_typed_in_a_sentence_are_redacted(secret, text):
+    for sent in (text, json.dumps({"message": text}, ensure_ascii=False)):
+        (out,), mapping = redact([sent])
+        assert secret not in out
+        assert secret in mapping.values()
+        assert restore(out, mapping) == sent
+
+
+@pytest.mark.parametrize("keep", [
+    "They will not let my father leave the hospital over an unpaid bill",
+    "The doctor said my mother is fit to go home. The bill is Rs 84,000",
+    "It happened on 30/12/2026 at 10:30",
+    "The patient is still in ICU for 12 days",
+    "No patient shall be detained. Patient Rights apply within 24 hours",
+    "We asked them to address the complaint today",
+    "मेरे पिता को अस्पताल ने बिल के लिए रोक रखा है",
+    "मेरे पिता अस्पताल में हैं और बिल 84000 रुपये है",
+    "अस्पताल का नाम पता नहीं है",
+])
+def test_what_the_model_needs_is_left_alone(keep):
+    assert redact([keep]) == ([keep], {})
+
+
+@pytest.mark.parametrize("unit", [
+    "address: ", "name is ", "my father ", "मेरे पिता ", "नाम ", "phone 1 ", "born on ", "admission no ", "a.", "Aa ", "address: a. ", "1-",
+])
+def test_long_typed_details_are_fast(unit):
+    start = time.perf_counter()
+    redact([(unit * 60_000)[:60_000]])
+    assert time.perf_counter() - start < 2
 
 
 def test_title_does_not_swallow_currency():

@@ -70,6 +70,28 @@ def _second_title(title: str) -> str:
     return rf"\.?[ \t]*\({title}\.?\)"
 
 
+_RELATION = (
+    r"(?:father|mother|dad|mom|mum|husband|wife|son|daughter|brother|sister|uncle|aunt|cousin|nephew|niece|friend"
+    r"|grand(?:father|mother|son|daughter)|(?:father|mother|brother|sister|son|daughter)-in-law)"
+)
+# Ordinary words that stand where a name could
+_NOT_A_NAME = (
+    r"(?!(?:is|was|has|had|not|no|and|or|the|a|an|in|at|on|to|for|from|of|he|she|they|we|it|his|her|my|our|who|will|can|cannot"
+    r"|unknown|null|hospital|doctor|staff|patient|icu|ward|now|still|very|urgent|emergency|please|after|before|but|because"
+    r"|name|held|being|unpaid|discharge|discharged|admitted|rights?|charter|care|safety|welfare|records?|services?)(?![A-Za-z]))"
+)
+_TYPED_NAME = rf"(?i:{_NOT_A_NAME}[a-z][a-z'’.]{{1,30}})"
+_CAPITALISED = rf"(?i:{_NOT_A_NAME})[A-Z][a-z'’]{{1,30}}"
+_DEVANAGARI_RELATION = (
+    r"(?:पिताजी|पिता|पापा|माताजी|माता|माँ|मां|पति|पत्नी|बेटे|बेटा|बेटी|भाई|बहन|चाचा|चाची|मामा|मामी|दादा|दादी|नाना|नानी"
+    r"|ससुर|सास|वडील|आई|मुलगा|मुलगी|मरीज़|मरीज|रुग्ण)"
+)
+_DEVANAGARI_NAME = (
+    rf"(?!(?:को|ने|का|की|के|से|में|पर|है|हैं|था|थी|और|या|जी|तो|भी|नहीं|यह|वह|एक|कल|आज|अभी|बहुत|बिल|घर|अस्पताल|डॉक्टर|स्टाफ़|स्टाफ"
+    rf"|आईसीयू|वार्ड|इलाज|छुट्टी|डिस्चार्ज|मरीज़|मरीज|पैसे|पैसा|पुलिस|नर्स|क्या|पता|आहे|नाही|अनजान|मालूम|परिवार|गंभीर|ऑपरेशन)(?![{_DEVANAGARI}]))"
+    + _DEVANAGARI_WORD
+)
+
 # Each pattern's "v" group is the span that gets replaced.
 _PATTERNS = [
     ("EMAIL", re.compile(r"(?P<v>[\w.+-]{1,64}@[\w-]+(?:\.[\w-]+)+)", re.ASCII)),
@@ -118,6 +140,62 @@ _PATTERNS = [
     )),
     # Aadhaar
     ("ID", re.compile(rf"(?<![A-Za-z0-9_])(?P<v>\d{{4}}{_GAP}\d{{4}}{_GAP}\d{{4}}){_END}")),
+    # A landline written as one number, or with its area code in brackets
+    ("PHONE", re.compile(
+        rf"(?<![A-Za-z0-9_+])(?P<v>0[1-8]\d{{9}}|\(0\d{{2,4}}\)[ -]?\d{{3,4}}{_GAP}\d{{3,4}}){_END}"
+    )),
+    # A number after a phone label, whatever its form
+    ("PHONE", re.compile(
+        r"(?:\b(?:phone|telephone|tel|landline|mobile|mob|contact)\b|फ़ोन|फोन|मोबाइल|दूरध्वनी)"
+        rf"(?:[ \t]*(?:no|number|नंबर|क्रमांक)\b)?[ \t.:#-]*(?:is[ \t]+)?"
+        rf"(?P<v>\+?\d(?:[ -]?\d){{6,13}}){_END}", re.IGNORECASE,
+    )),
+    # PAN, voter card, and the 14-digit health account
+    ("ID", re.compile(
+        r"(?<![A-Za-z0-9_])(?P<v>[A-Za-z]{5}\d{4}[A-Za-z]|[A-Z]{3}\d{7}|\d{2}-\d{4}-\d{4}-\d{4})" + _END
+    )),
+    # Hospital numbers of the patient: admission, in-patient, registration, record
+    ("ID", re.compile(
+        r"(?:\b(?:admission|IPD?|OPD|MRN?|MRD|CR|registration|regn?|patient|case[ \t]+paper|file|bed|receipt|bill|invoice"
+        r"|passport|aadhaar|aadhar|PAN|ABHA)\.?[ \t]*(?:no|number|id|card)\b|\bMRN\b"
+        r"|(?:भर्ती|दाखिला|पंजीकरण|नोंदणी|रजिस्ट्रेशन|मरीज़|मरीज|रुग्ण|बिल|आधार)[ \t]*(?:क्रमांक|नंबर|संख्या))"
+        r"(?:[ \t]+(?:is|was)\b)?[ \t.:#-]*"
+        rf"(?P<v>(?=[A-Z0-9_/.-]{{0,40}}\d)[A-Z0-9][A-Z0-9_/.-]{{0,40}}){_END}", re.IGNORECASE,
+    )),
+    ("DOB", re.compile(
+        r"(?:\b(?:DOB|D\.O\.B\.?|date[ \t]+of[ \t]+birth|birth[ \t]*date|born(?:[ \t]+on)?)(?![A-Za-z])"
+        r"|जन्म[ \t]*(?:तिथि|तारीख़|तारीख|दिनांक)|जन्मतिथि)"
+        rf"(?:[ \t]+(?:is|was))?[ \t.:-]*(?P<v>{_DATE}|\d{{1,2}}(?:st|nd|rd|th)?[ \t]+[a-z]{{3,9}},?[ \t]+\d{{4}}"
+        r"|[a-z]{3,9}[ \t]+\d{1,2}(?:st|nd|rd|th)?,?[ \t]+\d{4}"
+        rf"|\d{{1,2}}[ \t]+{_DEVANAGARI_WORD}[ \t]+\d{{4}}){_END}", re.IGNORECASE,
+    )),
+    # An address after its label, to the end of the line, sentence or JSON string
+    ("ADDRESS", re.compile(
+        r"(?:\b(?:address|addr)\b(?:[ \t]+is\b|[ \t]*[:-])|\b(?:residing|resident|lives?|living|stays?|staying)[ \t]+(?:at|of)\b"
+        r"|\br/o\b|(?:पता|पत्ता)[ \t]*(?:[:-]|है))[ \t:-]*"
+        r"(?P<v>[^\s\"][^\r\n\"]{2,200}?)(?=[ \t]{2}|[\r\n\"]|(?<=[^\W\d_]{3})\.(?:[ \t]|$)|[।;]|$)", re.IGNORECASE,
+    )),
+    # A house or street that gives itself away by its PIN code
+    ("ADDRESS", re.compile(
+        rf"(?i:\bpin(?:[ \t]*code)?|पिन(?:[ \t]*कोड)?)[ \t.:-]*(?P<v>[1-9]\d{{2}}{_GAP}\d{{3}}){_END}"
+    )),
+    # Names typed in a sentence, which nothing has put on file yet
+    ("NAME", re.compile(
+        r"(?i:\b(?:name(?:[ \t]+of[ \t]+(?:the[ \t]+)?(?:patient|hospital staff))?|naam)(?:[ \t]+is\b|[ \t]*[:=-])[ \t]*)"
+        rf"(?P<v>{_TYPED_NAME}(?:[ \t]+{_TYPED_NAME}){{0,2}})"
+    )),
+    ("NAME", re.compile(
+        rf"(?i:\b(?:my|our|the|his|her)[ \t]+{_RELATION}|\bpatient|\bI[ \t]+am|\bthis[ \t]+is|\bmyself)[ \t]*,?[ \t]*"
+        rf"(?P<v>{_CAPITALISED}(?:[ \t]+{_CAPITALISED}){{0,2}})(?![A-Za-z])"
+    )),
+    ("NAME", re.compile(
+        rf"(?:नाम|नाव)[ \t]*[:-]?[ \t]*(?P<v>{_DEVANAGARI_NAME}(?:[ \t]+{_DEVANAGARI_NAME}){{0,2}})"
+        rf"(?=[ \t]+(?:है|हैं|आहे)(?![{_DEVANAGARI}])|[ \t]*(?:[,।\r\n\"]|$))"
+    )),
+    ("NAME", re.compile(
+        rf"(?<![{_DEVANAGARI}]){_DEVANAGARI_RELATION}[ \t]+"
+        rf"(?P<v>{_DEVANAGARI_NAME}(?:[ \t]+{_DEVANAGARI_NAME})?)(?=[ \t]+(?:को|ने|का|की|के|यांना|यांनी)(?![{_DEVANAGARI}]))"
+    )),
     # Names that follow a title, on the same line or the next. These are lookaheads so that every
     # title is tried, even one inside another match: "Dr. Mrs. Sunita Patil", "MS\nDr. Anil Sharma"
     *(("NAME", re.compile(
@@ -135,28 +213,73 @@ _PATTERNS = [
     )),
 ]
 
-_MAX_NAME_PARTS = 8  # of each known name, tried on their own
-
-_PLACEHOLDER = re.compile(r"<(?:PHONE|EMAIL|ID|NAME)_\d+>")
+_PLACEHOLDER = re.compile(r"<(?:PHONE|EMAIL|ID|NAME|DOB|ADDRESS)_\d+>")
 # A tail that could still turn into a placeholder once the next chunk arrives
 _PARTIAL_PLACEHOLDER = re.compile(r"<[A-Z]*_?\d*\Z")
 
 
+class _KnownNames:
+    """Finds the names on file, and each part of them long enough to stand alone.
+
+    Names come from the request, so a pattern for each would let one request hold up the server.
+    Here they are looked up instead: the cost hardly grows with their number.
+    """
+
+    _KEY = 3  # characters by which names are filed, and the shortest part tried alone
+
+    def __init__(self, names: Sequence[str]):
+        self.filed: dict[str, dict[int, set[str]]] = {}  # first characters -> length -> names
+        self.tiny: set[str] = set()  # a whole name of one or two characters
+        for name in names:
+            parts = _lower(name).split()
+            for known in (" ".join(parts), *(part for part in parts if len(part) >= self._KEY)):
+                if len(known) >= self._KEY:
+                    self.filed.setdefault(known[:self._KEY], {}).setdefault(len(known), set()).add(known)
+                elif known:
+                    self.tiny.add(known)
+
+    def spans(self, text: str) -> list[tuple[int, int]]:
+        if not self.filed and not self.tiny:
+            return []
+        # Any run of spaces counts as one; origin leads back to the place in text
+        flat, origin = [], []
+        for index, char in enumerate(_lower(text)):
+            if char.isspace():
+                if flat and flat[-1] == " ":
+                    continue
+                char = " "
+            flat.append(char)
+            origin.append(index)
+        flat = "".join(flat)
+
+        found = []
+        for start in range(len(flat)):
+            if start and _WORD_CHARACTER(flat[start - 1]):
+                continue
+            by_length = self.filed.get(flat[start:start + self._KEY], {})
+            ends = [start + n for n, names in by_length.items() if flat[start:start + n] in names]
+            ends += [start + n for n in (1, 2) if flat[start:start + n] in self.tiny]
+            ends = [end for end in ends if _NAME_END(flat, end)]
+            if ends:
+                found.append((origin[start], origin[max(ends) - 1] + 1))
+        return found
+
+
+_WORD_CHARACTER = re.compile(r"\w").match
+_NAME_END = re.compile(_END).match
+
+
+def _lower(text: str) -> str:
+    """Lower case, one character for one, so that positions carry over."""
+    lowered = text.lower()
+    if len(lowered) == len(text):
+        return lowered
+    return "".join(low if len(low := char.lower()) == 1 else char for char in text)
+
+
 def redact(texts: Sequence[str], names: Sequence[str] = ()) -> tuple[list[str], dict[str, str]]:
     """Return the redacted texts and a placeholder -> original mapping shared by all of them."""
-    # Each known name, and each part of it that is long enough to stand alone. Every one is a search
-    # of the whole text, and names come from the request, so none is tried twice and parts are capped
-    known = {}
-    for name in names:
-        parts = name.split()
-        if parts:
-            known.setdefault(" ".join(parts).lower(), r"\s+".join(map(re.escape, parts)))
-        for part in [part for part in parts if len(part) >= 3][:_MAX_NAME_PARTS]:
-            known.setdefault(part.lower(), re.escape(part))
-    patterns = _PATTERNS + [
-        ("NAME", re.compile(rf"(?<!\w)(?P<v>{name}){_END}", re.IGNORECASE))
-        for name in known.values()
-    ]
+    known = _KnownNames(names)
     placeholders: dict[str, str] = {}  # original -> placeholder
     counts: dict[str, int] = {}
     redacted = []
@@ -170,9 +293,9 @@ def redact(texts: Sequence[str], names: Sequence[str] = ()) -> tuple[list[str], 
         normalized = re.sub(r"\\[nrt]", "  ", normalized)
         spans = [
             (*match.span("v"), kind)
-            for kind, pattern in patterns
+            for kind, pattern in _PATTERNS
             for match in pattern.finditer(normalized)
-        ]
+        ] + [(start, end, "NAME") for start, end in known.spans(normalized)]
 
         # Merge overlaps so that no part of either match is left behind
         merged: list[list] = []

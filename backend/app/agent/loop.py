@@ -17,16 +17,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agent import outputs
 from app.agent.contract import (
-    MAX_NAME, ActionEvent, AgentRequest, AgentStep, Claim, ClaimEvent, ClaimsRemovedEvent, DeskCardEvent, DoneEvent,
+    ActionEvent, AgentRequest, AgentStep, Claim, ClaimEvent, ClaimsRemovedEvent, DeskCardEvent, DoneEvent,
     DraftEvent, ErrorEvent, Event, Facts, FactsEvent, LadderEvent, LText, MessageEvent, PlanEvent, PlanStep,
     QuestionEvent, StatusEvent, StepEvent, UnconfirmedEvent,
 )
 from app.agent.facts import missing_questions
 from app.agent.prompts import NOTHING_FOUND, RETRY, SYSTEM
-from app.agent.verify import NOT_CITABLE, CheckResult, ProposedClaim, check, still_valid
+from app.agent.verify import CheckResult, ProposedClaim, check, still_valid
 from app.services.llm_service import LLMUnavailable, llm_service
 from app.services.retrieval.retrieval_service import retrieval_service
-from app.services.retrieval.triple_path import ScoredChunk
+from app.services.retrieval.triple_path import NOT_CITABLE, ScoredChunk
 
 logger = logging.getLogger(__name__)
 
@@ -52,7 +52,7 @@ _NotEmpty = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1
 
 class _Text(LText):
     en: _NotEmpty
-    hi: _NotEmpty
+    hi: Annotated[_NotEmpty, StringConstraints(pattern="[\u0900-\u097F]")]  # English here would be shown as Hindi
 
 
 class _FactPatch(Facts):
@@ -156,12 +156,18 @@ _SITUATION_QUERIES = {
     "other": "patient rights and complaints against a hospital",
 }
 _SUMMARIES = {
-    "update_case": "Noted the facts you gave",
-    "ask_user": "Asked for what is still needed",
-    "search_sources": "Searched the official sources",
-    "check": "Checked the answer against the official sources",
-    "draft": "Wrote the complaint",
+    "update_case": LText(en="Noted the facts you gave", hi="आपकी बताई बातें लिख लीं"),
+    "ask_user": LText(en="Asked for what is still needed", hi="जो जानकारी बाकी है, वह पूछी"),
+    "search_sources": LText(en="Searched the official sources", hi="सरकारी स्रोतों में खोजा"),
+    "check": LText(
+        en="Checked the answer against the official sources", hi="जवाब को सरकारी स्रोतों से मिलाकर जाँचा"
+    ),
+    "draft": LText(en="Wrote the complaint", hi="शिकायत लिखी"),
 }
+# Facts in free words. The model may only repeat what the user wrote: nothing else checks them, and they
+# go on the screen and into the complaint
+_IN_THE_USERS_WORDS = ("city", "hospital_name", "patient_name", "user_name", "incident_at")
+_LONGEST_FACT = 100
 
 
 # --- the turn
@@ -217,7 +223,7 @@ class _Turn:
                 # Whatever the model wants next, these come first
                 questions = missing_questions(self.facts)
                 if questions and not (isinstance(decision, AskUser) and self.facts.situation is None):
-                    yield _step("ask_user")
+                    yield self._step("ask_user")
                     for question in questions:
                         yield QuestionEvent(**question.model_dump())
                     yield DoneEvent(reason="needs_answer")
@@ -234,7 +240,7 @@ class _Turn:
                     decision = self._own_search()
                 if isinstance(decision, SearchSources):
                     yield StatusEvent(stage="searching")
-                    yield _step("search_sources", ok=await self._search(decision))
+                    yield self._step("search_sources", ok=await self._search(decision))
                     continue
 
                 async for event in self._finish(decision):
@@ -262,8 +268,14 @@ class _Turn:
         """Remove the claims that can no longer be cited or do not fit the facts, and the steps built on them."""
         sized = [c for c in self.confirmed.values() if len(c.text.en) + len(c.text.hi or "") <= _LONGEST_CLAIM]
         valid = {claim.id: claim for claim in await still_valid(self.db, sized, self.facts)}
-        gone = [claim.id for claim in self.confirmed.values() if claim.id not in valid]
-        self.confirmed = {ref: valid[c.id] for ref, c in self.confirmed.items() if c.id in valid}
+        gone = [ref for ref, claim in self.confirmed.items() if claim.id not in valid]
+        self.confirmed = {ref: valid.get(claim.id, claim) for ref, claim in self.confirmed.items()}
+        async for event in self._remove(gone):
+            yield event
+
+    async def _remove(self, refs: list[str]) -> AsyncIterator[Event]:
+        """Take back claims, with the steps of the plan that cite them."""
+        gone = [self.confirmed.pop(ref).id for ref in refs]
         if not gone:
             return
         yield ClaimsRemovedEvent(ids=gone)
@@ -277,7 +289,7 @@ class _Turn:
         patch = {
             field: value for field, value in decision.facts.model_dump(exclude_none=True).items()
             # Only the user's own tap may answer a question with "unknown": here it would stop it being asked
-            if value not in ("", "unknown", known[field]) and len(str(value)) <= MAX_NAME
+            if value not in ("", "unknown", known[field]) and self._may_save(field, value)
         }
         self._remember(decision)
         if patch:
@@ -285,16 +297,30 @@ class _Turn:
             # A name learned in this turn is kept from the model from now on
             self.names = [*self.names, *(patch[f] for f in ("patient_name", "user_name") if f in patch)]
             yield FactsEvent(patch=Facts(**patch))
-        yield _step("update_case")
+        yield self._step("update_case")
         async for event in self._drop_outdated_claims():
             yield event
         self.messages.append(_data({"facts": self._facts(), "confirmed_claims": self._claims()}))
+
+    def _may_save(self, field: str, value) -> bool:
+        if field == "relation":
+            return value.strip().lower() in outputs.RELATIONS
+        if field not in _IN_THE_USERS_WORDS:
+            return True  # a number or one of a few fixed values
+        if field == "incident_at" and _is_time(value):
+            return True
+        said = [
+            self.request.message, self.request.document_text,
+            *(h.text for h in self.request.history if h.role == "user"),
+            *(e.text for e in self.request.case.timeline),
+        ]
+        return len(value) <= _LONGEST_FACT and any(_plain(value) in _plain(text) for text in said if text)
 
     async def _ask(self, decision: AskUser) -> AsyncIterator[Event]:
         yield StatusEvent(stage="checking")
         result = await self._check([], {"question": decision.text})
         text = decision.text if "question" in result.ok_texts else _TELL_MORE
-        yield _step("ask_user")
+        yield self._step("ask_user")
         yield QuestionEvent(id="q-more", field=None, text=text)
         yield DoneEvent(reason="needs_answer")
 
@@ -315,7 +341,7 @@ class _Turn:
         self._remember(SearchSources(action="search_sources", query=query))
         found = await self._in_time(retrieval_service.retrieve_full(
             query, self.facts.state_code, self.db, names=self.names,
-            hospital_type=self.facts.hospital_type, allow_web=False,
+            hospital_type=self.facts.hospital_type, allow_web=False, citable_only=True,
         ))
         known = {chunk.chunk_id: number for number, chunk in self.passages.items()}
         shown = []
@@ -360,7 +386,11 @@ class _Turn:
         result = await self._check([*earlier.values(), *new.values()], texts)
 
         rejected = [ref for ref, claim in new.items() if any(claim is r for r in result.rejected)]
-        yield _step("check", ok=not rejected)
+        yield self._step("check", ok=not rejected)
+        if result.judged:  # no verdict at all is not a reason to take back what passed before
+            refuted = [ref for ref, claim in earlier.items() if any(claim is r for r in result.rejected)]
+            async for event in self._remove(refuted):
+                yield event
         refs = {ref: claim.id for ref, claim in self.confirmed.items()}
         again = {_statement(p.chunk_id, p) for p in earlier.values()}
         current = {claim.id: claim for claim in self.confirmed.values()}
@@ -385,7 +415,10 @@ class _Turn:
 
         yield StatusEvent(stage="writing")
         steps = [
-            self._plan_step(step, [refs[ref] for ref in step.claims if ref in refs])
+            # The claims it was found to rest on too, so that it goes when one of them does
+            self._plan_step(step, [
+                *(refs[ref] for ref in step.claims if ref in refs), *result.relies_on.get(f"step{n}", ())
+            ])
             for n, step in enumerate(decision.steps)
             if f"step{n}" in result.ok_texts and not set(step.claims) & set(rejected)
         ]
@@ -403,6 +436,14 @@ class _Turn:
             logger.warning("Claim check took too long")
             return CheckResult([], claims, set())
 
+    def _step(self, tool: str, ok: bool = True) -> StepEvent:
+        """A line for the case log, in fixed words: a query or a fact could hold a name."""
+        text = _SUMMARIES[tool]
+        return StepEvent(step=AgentStep(
+            id=str(uuid.uuid4()), at=datetime.now(timezone.utc), tool=tool, ok=ok,
+            summary=text.hi if self.request.language == "hi" else text.en,
+        ))
+
     def _plan_step(self, step: _NewStep, claim_ids: list[str]) -> PlanStep:
         """A step the plan already had keeps its ID and its tick."""
         old = next((s for s in self.plan if s.text.en == step.text.en), None)
@@ -417,8 +458,10 @@ class _Turn:
         if card := outputs.desk_card(self.facts, claims):
             yield DeskCardEvent(card=card)
         yield LadderEvent(rungs=outputs.ladder(self.facts))
-        yield _step("draft")
-        yield DraftEvent(draft=outputs.draft(self.facts, claims, self.request.case.timeline))
+        yield self._step("draft")
+        yield DraftEvent(draft=outputs.draft(
+            self.facts, claims, self.request.case.timeline, self.request.language
+        ))
         for action in outputs.timer_actions(claims):
             yield ActionEvent(action=action)
 
@@ -478,15 +521,21 @@ def _usable(chunk: ScoredChunk, facts: Facts) -> bool:
     return bool(
         chunk.in_force
         and chunk.document_type not in NOT_CITABLE
+        and chunk.state_code in ("ALL", facts.state_code)
         and (chunk.applies_to is None or facts.hospital_type in chunk.applies_to)
     )
 
 
-def _step(tool: str, ok: bool = True) -> StepEvent:
-    """A line for the case log, in fixed words: a query or a fact could hold a name."""
-    return StepEvent(step=AgentStep(
-        id=str(uuid.uuid4()), at=datetime.now(timezone.utc), tool=tool, summary=_SUMMARIES[tool], ok=ok
-    ))
+def _plain(text: str) -> str:
+    return " ".join(text.casefold().split())
+
+
+def _is_time(value: str) -> bool:
+    try:
+        datetime.fromisoformat(value)
+    except ValueError:
+        return False
+    return True
 
 
 def _helplines(facts: Facts) -> list[str]:

@@ -53,7 +53,7 @@ def entry(files_dir, file, **changes):
         "title": "Made-up Rules", "publisher": "Made-up Department",
         "url": "https://example.org/rules.pdf", "retrieved_on": "2026-12-31",
         "effective_date": "2021-01-14", "state_code": "MH", "applies_to": ["private", "charitable"],
-        "document_type": "regulation", "ocr_fixes": {"ofbills": "of bills"},
+        "document_type": "regulation", "in_force": True, "ocr_fixes": {"ofbills": "of bills"},
         "passages": [passage(), records_passage()],
         **changes,
     }
@@ -181,6 +181,20 @@ async def test_stored_rows_carry_the_source_details(db, tmp_path, embedded):
         "Made-up Rules", "Made-up Department", "https://example.org/rules.pdf", date(2026, 12, 31),
     )
     assert (log.status, log.chunks_created, log.file_hash) == ("complete", 2, made.sha256)
+
+
+async def test_a_source_not_in_force_is_stored_as_such(db, tmp_path, embedded):
+    await load_source(db, source(tmp_path, in_force=False), tmp_path)
+
+    assert [c.in_force for c in await stored(db)] == [False, False]
+
+
+def test_the_manifest_has_to_say_whether_a_source_is_in_force(tmp_path):
+    silent = entry(tmp_path, make_pdf(tmp_path))
+    del silent["in_force"]
+
+    with pytest.raises(SourceError, match="made-up-rules.*in_force"):
+        manifest(tmp_path, silent)
 
 
 async def test_loading_twice_leaves_one_copy(db, tmp_path, embedded):

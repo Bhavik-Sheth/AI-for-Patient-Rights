@@ -49,8 +49,12 @@ class RetrievalService:
         names: Sequence[str] = (),
         hospital_type: str | None = None,
         allow_web: bool = True,
+        citable_only: bool = False,
     ) -> RetrievalResult:
-        """Full Phase 5 retrieval pipeline. Without allow_web, only stored passages are returned."""
+        """Full Phase 5 retrieval pipeline.
+
+        Without allow_web, only stored passages are returned; with citable_only, only those a claim may cite.
+        """
         try:
             # Step 1: Router classification
             router_output = await query_router.classify(query, state_code, names=names)
@@ -64,19 +68,20 @@ class RetrievalService:
 
             # Step 3: Triple-path retrieval, one after another: a session runs one query at a time
             path1 = await self._in_savepoint(db, sparse_retriever.retrieve(
-                query, db, state_code, top_k=10, hospital_type=hospital_type
+                query, db, state_code, top_k=10, hospital_type=hospital_type,
+                citable_only=citable_only,
             ))
             path2 = path3 = None
             if query_embedding:
                 path2 = await self._in_savepoint(db, dense_retriever.retrieve_dense(
                     query_embedding, db, state_code, top_k=settings.RETRIEVAL_TOP_K,
-                    hospital_type=hospital_type,
+                    hospital_type=hospital_type, citable_only=citable_only,
                 ))
                 path3 = await self._in_savepoint(db, dense_retriever.retrieve_metadata_filtered(
                     query_embedding, db, state_code,
                     topic_tags=router_output.topic_tags,
                     top_k=settings.RETRIEVAL_TOP_K // 2,
-                    hospital_type=hospital_type,
+                    hospital_type=hospital_type, citable_only=citable_only,
                 ))
 
             merged = merge_paths(path1 or [], path2 or [], path3 or [])

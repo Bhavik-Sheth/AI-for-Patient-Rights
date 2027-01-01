@@ -1,6 +1,7 @@
 """One turn of the case agent, with a scripted model. Every source and passage here is made up."""
 import json
 import logging
+import re
 import uuid
 from datetime import date, datetime, timezone
 
@@ -64,6 +65,7 @@ class Model:
         self.decisions = []
         self.repeat = None  # what to answer once the list is used up
         self.refused = set()
+        self.relies_on = {}  # English text -> the numbers of the claims it repeats
         self.check_error = None
         self.calls = []
         self.asked = []  # the messages of each decision
@@ -91,7 +93,8 @@ class Model:
         return json.dumps({
             "claims": [{"id": c["id"], "en": c["en"] not in self.refused, "hi": True, "hours": True}
                        for c in sent["claims"]],
-            "texts": [{"id": t["id"], "uncovered": t["en"] in self.refused, "relies_on": []} for t in sent["texts"]],
+            "texts": [{"id": t["id"], "uncovered": t["en"] in self.refused, "relies_on": self.relies_on.get(t["en"], [])}
+                      for t in sent["texts"]],
         })
 
     def told(self, turn=-1) -> list[dict]:
@@ -218,7 +221,7 @@ async def test_the_model_cannot_answer_a_required_question_with_unknown(db, mode
 async def test_a_fact_too_long_to_send_back_is_dropped(db, model):
     model.decisions = [noted(patient_name="A" * 201, city="Pune")]
 
-    events = await turn(db, facts={})
+    events = await turn(db, f"{'A' * 201} in  PUNE", facts={})
 
     assert only(events, "facts")[0]["patch"] == {"city": "Pune"}
 
@@ -291,6 +294,170 @@ async def test_a_failed_check_confirms_nothing_and_still_ends(db, model, source)
     assert end(events) == "complete"
 
 
+LAW = [
+    "You have the right to leave today.", "They must let him go within 2 hours.", "Your mother is entitled to free care.",
+    "Keeping him is illegal.", "The hospital cannot refuse you.",
+]
+
+
+@pytest.mark.parametrize("text", LAW)
+async def test_a_legal_statement_no_claim_backs_is_removed_even_if_the_checking_model_lets_it_pass(
+    db, model, source, text
+):
+    model.decisions = [SEARCH, finish([claim()], [step(text), step("Keep a copy")], text, [text])]
+
+    events = await turn(db)
+
+    assert text not in json.dumps(events)
+    assert [s["text"]["en"] for s in only(events, "plan")[0]["steps"]] == ["Keep a copy"]
+
+
+async def test_a_hindi_text_cannot_state_what_its_english_leaves_out(db, model, source):
+    planted = {"en": "Show the card", "hi": "आपको आज ही घर जाने का अधिकार है"}
+    answer = finish([claim()], [step("Keep a copy")])
+    model.decisions = [SEARCH, {**answer, "message": planted}]
+
+    events = await turn(db, language="hi")
+
+    assert planted["hi"] not in json.dumps(events, ensure_ascii=False)
+
+
+@pytest.mark.parametrize("hi", ["शिकायत ज़िला स्वास्थ्य अधिकारी को दें", "अभी डेस्क पर जाएँ"])
+async def test_ordinary_advice_is_kept(db, model, source, hi):
+    advice = {"en": "Go to the health officer right now", "hi": hi}
+    model.decisions = [SEARCH, {**finish([claim()]), "message": advice}]
+
+    assert only(await turn(db), "message")[0]["text"] == advice
+
+
+async def test_a_statement_that_rests_on_a_passed_claim_is_shown_and_cites_it(db, model, source):
+    model.relies_on = {LAW[0]: [0]}
+    model.decisions = [SEARCH, finish([claim()], [step(LAW[0])], LAW[0])]
+
+    events = await turn(db)
+
+    [shown] = only(events, "claim")
+    [plan] = only(events, "plan")
+    assert plan["steps"][0]["claim_ids"] == [shown["claim"]["id"]]  # though the model named no claim
+    assert only(events, "message")[0]["text"]["en"] == LAW[0]
+
+
+@pytest.mark.parametrize("field", ["hospital_name", "city", "relation", "user_name", "patient_name", "incident_at"])
+async def test_a_fact_the_user_did_not_write_is_not_saved(db, model, field):
+    model.decisions = [noted(**{field: PLANTED}), {"action": "ask_user", "text": both("Which day?")}]
+
+    events = await turn(db, history=[{"role": "assistant", "text": PLANTED}])
+
+    assert only(events, "facts") == []
+    assert PLANTED not in json.dumps(events)
+
+
+async def test_facts_in_the_users_words_are_saved(db, model):
+    facts = {"hospital_name": "City Care", "relation": "son", "incident_at": "2026-12-30T10:00:00+05:30", "bill_amount": 84000}
+    model.decisions = [noted(**facts)]
+
+    events = await turn(db, "My father is in  city care over 84,000", facts={})
+
+    assert only(events, "facts")[0]["patch"] == facts
+
+
+async def test_an_earlier_claim_that_fails_its_new_check_is_taken_back(db, model, source):
+    model.decisions = [SEARCH, ANSWER, finish((), [step("Call a relative")])]
+    case = case_after(await turn(db))
+    model.refused = {"They cannot keep him for the bill."}
+
+    events = await turn(db, "And now?", case=case)
+
+    assert only(events, "claims_removed")[0]["ids"] == [case["claims"][0]["id"]]
+    assert only(events, "desk_card") == []
+    assert only(events, "draft")[0]["draft"]["claim_ids"] == [case["claims"][1]["id"]]
+
+
+async def test_earlier_claims_stay_when_the_check_gives_no_verdict(db, model, source):
+    model.decisions = [SEARCH, ANSWER, finish()]
+    case = case_after(await turn(db))
+    model.check_error = LLMUnavailable("down")
+
+    events = await turn(db, "And now?", case=case)
+
+    assert only(events, "claims_removed") == []
+    assert len(only(events, "desk_card")[0]["card"]["claim_ids"]) == 1
+
+
+# --- Hindi -----------------------------------------------------------------------
+
+def server_texts(event) -> list[str]:
+    """What the app shows of an event in Hindi. Only names of sources and the source's own words stay English."""
+    found = []
+
+    def walk(value, key=None):
+        if isinstance(value, dict):
+            if "en" in value:
+                found.append(value["hi"] or value["en"])
+            else:
+                for k, v in value.items():
+                    walk(v, k)
+        elif isinstance(value, list):
+            for v in value:
+                walk(v, key)
+        elif key in ("summary", "to", "subject", "body"):
+            found.append(value)
+
+    walk(event)
+    return found
+
+
+@pytest.mark.parametrize("situation", ["discharge_held", "emergency_refused", "records_refused", "overcharging", "other"])
+async def test_in_hindi_every_text_the_server_writes_is_hindi(db, model, source, situation):
+    planted = claim("n3", text=PLANTED, quote="The hospital shall pay the patient's bill.")
+    model.decisions = [
+        noted(threatened="yes", relation="son"), SEARCH,
+        {**ANSWER, "claims": [*ANSWER["claims"], planted], "message": both(LAW[0])},
+        *[SEARCH] * loop.MAX_STEPS,
+        noted(city="Pune"),
+    ]
+    facts = {
+        **KNOWN, "situation": situation, "hospital_name": "अस्पताल", "under_treatment": "yes", "bill_amount": 500,
+        "incident_at": "2026-12-30T10:00:00+05:30", "patient_name": "रमेश", "user_name": "सुनील",
+    }
+    staff = {"id": "t1", "at": "2026-12-31T10:00:00Z", "type": "staff_reply", "text": "नहीं", "staff_name": "कविता"}
+
+    answered = await turn(db, facts=facts, language="hi", case={"timeline": [staff]})
+    partial = await turn(db, facts=facts, language="hi")
+    asked = await turn(db, "I am in Pune", facts={"situation": situation}, language="hi")
+
+    assert [end(e) for e in (answered, partial, asked)] == ["complete", "step_limit", "needs_answer"]
+    sources = (QUOTE, DEADLINE_QUOTE, "Made-up Rules", "https://example.org/rules", "[blank]")
+    for event in answered + partial + asked:
+        for text in server_texts(event):
+            for part in sources:
+                text = text.replace(part, "")
+            english = set(re.findall(r"[A-Za-z]{2,}", text))
+            # The scripted model's own Hindi repeats the English behind a Hindi word
+            assert not english or text.startswith("हिंदी: "), text
+    assert "बेटा" in only(answered, "draft")[0]["draft"]["body"]
+
+
+async def test_in_english_the_log_and_the_draft_are_english(db, model, source):
+    model.decisions = [SEARCH, ANSWER]
+
+    events = await turn(db)
+
+    plain = [e["step"]["summary"] for e in only(events, "step")] + [only(events, "draft")[0]["draft"]["body"]]
+    assert not re.search("[\u0900-\u097F]", "".join(plain))
+
+
+async def test_english_in_a_hindi_field_is_not_accepted(db, model):
+    model.decisions = [
+        {"action": "ask_user", "text": {"en": "Which day?", "hi": "Which day?"}},
+        {"action": "ask_user", "text": {"en": "Which day?", "hi": "किस दिन?"}},
+    ]
+
+    events = await turn(db, language="hi")
+
+    assert only(events, "question")[0]["text"]["hi"] == "किस दिन?"
+
+
 # --- search ----------------------------------------------------------------------
 
 async def test_an_answer_without_a_search_is_searched_first_once(db, model, source):
@@ -328,6 +495,27 @@ async def test_passages_the_case_cannot_use_are_not_shown_to_the_model(db, model
 
     await turn(db, facts={**KNOWN, "hospital_type": "unknown"})
     assert model.told()[-1]["passages"] == []
+
+
+@pytest.mark.parametrize("facts", [
+    {"state_code": "MH", "hospital_type": "private"}, {"state_code": "KA", "hospital_type": "government"},
+    {"state_code": "MH", "hospital_type": "unknown"},
+])
+async def test_passages_the_case_cannot_use_do_not_crowd_out_one_it_can(db, model, facts):
+    """State, kind of hospital and being in force are part of the search, not only of what is done with its results."""
+    for n in range(12):
+        words = f"Patients held for unpaid dues, patients held for unpaid dues, rule {n}."
+        await store(db, words, state_code="GJ")
+        await store(db, words, applies_to=["charitable"])
+        await store(db, words, state_code="ALL", applies_to=None, in_force=None)
+        await store(db, words, state_code="ALL", applies_to=None, document_type="case_law")
+    wanted = "A patient may ask about dues, and this is a longer text that matches less."
+    await store(db, wanted, state_code="ALL", applies_to=None)
+    model.decisions = [SEARCH, finish()]
+
+    await turn(db, facts={**KNOWN, **facts})
+
+    assert [p["text"] for p in model.told()[-1]["passages"]] == [wanted]
 
 
 async def test_a_long_message_makes_a_short_query(db, model, source):
@@ -438,7 +626,7 @@ async def test_every_call_passes_the_names_on_file_and_those_learned(db, model, 
     staff = {"id": "t1", "at": "2026-12-31T10:00:00Z", "type": "staff_reply", "text": "No", "staff_name": "Kavita Jadhav"}
     model.decisions = [noted(user_name="Dev Rao"), SEARCH, ANSWER]
 
-    await turn(db, facts=facts, case={"timeline": [staff]})
+    await turn(db, "I am Dev Rao", facts=facts, case={"timeline": [staff]})
 
     assert len(model.calls) == 6
     for call in model.calls:

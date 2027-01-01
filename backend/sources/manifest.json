@@ -14,6 +14,7 @@
       "charitable"
     ],
     "document_type": "regulation",
+    "in_force": true,
     "ocr_fixes": {
       "non- payment ofbills": "non-payment of bills",
       "(/) Patient has": "(f) Patient has",
@@ -147,6 +148,7 @@
     "state_code": "MH",
     "applies_to": null,
     "document_type": "statute",
+    "in_force": true,
     "ocr_fixes": {
       "the 1[State] Government in this behalf": "the [State] Government in this behalf",
       "12[(2) “": "[(2) “",
@@ -213,6 +215,7 @@
     "state_code": "ALL",
     "applies_to": null,
     "document_type": "regulation",
+    "in_force": true,
     "ocr_fixes": {},
     "passages": [
       {
@@ -274,6 +277,7 @@
       "government"
     ],
     "document_type": "case_law",
+    "in_force": true,
     "ocr_fixes": {},
     "passages": [
       {
@@ -303,6 +307,7 @@
       "charitable"
     ],
     "document_type": "standard",
+    "in_force": true,
     "ocr_fixes": {},
     "passages": [
       {
@@ -396,6 +401,7 @@
       "charitable"
     ],
     "document_type": "standard",
+    "in_force": true,
     "ocr_fixes": {},
     "passages": [
       {
@@ -443,6 +449,7 @@
     "state_code": "MH",
     "applies_to": null,
     "document_type": "standard",
+    "in_force": true,
     "ocr_fixes": {},
     "passages": [
       {
@@ -480,6 +487,7 @@
     "state_code": "ALL",
     "applies_to": null,
     "document_type": "regulation",
+    "in_force": true,
     "ocr_fixes": {
       " 1 [": " [",
       " 2 [": " [",
@@ -564,6 +572,7 @@
     "state_code": "ALL",
     "applies_to": null,
     "document_type": "statute",
+    "in_force": true,
     "ocr_fixes": {},
     "passages": [
       {
@@ -627,6 +636,7 @@
     "state_code": "ALL",
     "applies_to": null,
     "document_type": "case_law",
+    "in_force": true,
     "ocr_fixes": {},
     "passages": [
       {

@@ -159,12 +159,12 @@ def test_a_government_hospital_is_not_sent_to_the_consumer_commission():
 
 
 @pytest.mark.parametrize("hospital_type", ["private", "charitable", "unknown", None])
-def test_the_consumer_commission_rung_says_free_services_are_left_out(hospital_type):
+def test_the_consumer_commission_rung_states_no_rule_about_what_it_takes(hospital_type):
     rung = ladder(lead(hospital_type=hospital_type))[-1]
 
     assert rung.who.en == "Consumer commission"
-    assert "does not take complaints about services given free of charge" in rung.how.en
-    assert "मुफ़्त" in rung.how.hi
+    assert "ask whether it takes" in rung.how.en and "does not" not in rung.how.en
+    assert "पूछें" in rung.how.hi and "मुफ़्त" not in rung.how.hi
 
 
 def test_rungs_keep_their_ids_when_the_ladder_changes():
@@ -309,3 +309,26 @@ def test_a_timer_offer_keeps_its_id_so_it_cannot_be_started_twice():
     deadline = claim(kind="deadline", hours=24)
 
     assert timer_actions([deadline])[0].id == timer_actions([deadline])[0].id
+
+
+# --- Hindi ---------------------------------------------------------------------
+
+@pytest.mark.parametrize("situation", ["discharge_held", "emergency_refused", "records_refused", "overcharging", "other"])
+@pytest.mark.parametrize("fit", ["yes", "no", "unknown", None])
+def test_a_hindi_draft_has_no_english_but_names_and_the_source(situation, fit):
+    facts = Facts(situation=situation, fit_to_leave=fit, threatened="yes", under_treatment="yes", relation="Son")
+
+    result = draft(facts, [claim()], [staff_reply()], "hi")
+
+    text = " ".join([result.to, result.subject, result.body])
+    for part in (QUOTE, SOURCE.title, SOURCE.url, "[blank]", staff_reply().text, staff_reply().staff_name):
+        text = text.replace(part, "")
+    assert not any("a" <= c.lower() <= "z" for c in text), text
+    assert "बेटा" in result.body and "29 दिसंबर 2026 को जाँचा गया" in result.body
+
+
+def test_the_hindi_draft_replaces_the_english_one_and_has_the_same_blanks():
+    english, hindi = draft(lead(), [claim()], []), draft(lead(), [claim()], [], "hi")
+
+    assert hindi.id == english.id and hindi.claim_ids == english.claim_ids
+    assert hindi.body.count("[blank]") == english.body.count("[blank]")

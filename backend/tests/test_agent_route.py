@@ -1,5 +1,7 @@
 import json
 import logging
+import time
+from datetime import date
 from types import SimpleNamespace
 
 import httpx
@@ -7,11 +9,13 @@ import pytest
 from sqlalchemy import func, select
 
 from app.agent import limits
-from app.agent.contract import DoneEvent, StatusEvent
+from app.agent.contract import AgentRequest, DoneEvent, StatusEvent
+from app.agent.prompts import SYSTEM
 from app.config import Settings
 from app.database import engine
 from app.main import app
-from app.models.db import Base
+from app.models.db import Base, Chunk, IngestionLog
+from app.routers import agent
 from app.services.ingestion.embedder import embedder
 from app.services.llm_service import llm_service
 
@@ -260,6 +264,30 @@ async def test_the_turn_has_a_database_session_that_is_closed_after_it(client, m
     assert engine.pool.checkedout() == before
 
 
+async def test_the_session_is_open_between_lines_and_closed_when_the_reader_leaves(monkeypatch):
+    before = engine.pool.checkedout()
+    ended = []
+
+    async def turn(request, db):
+        try:
+            for _ in range(5):
+                assert await db.scalar(select(1)) == 1
+                yield StatusEvent(stage="searching")
+        finally:
+            ended.append(engine.pool.checkedout())
+
+    monkeypatch.setattr("app.routers.agent.run_turn", turn)
+    stream = agent._lines(AgentRequest(**TURN))
+
+    for _ in range(3):
+        assert json.loads(await anext(stream))["stage"] == "searching"
+        assert engine.pool.checkedout() == before + 1
+    await stream.aclose()
+
+    assert ended == [before + 1]  # the turn ended first, with its session still open
+    assert engine.pool.checkedout() == before
+
+
 async def test_guest_turn_stores_nothing(client, db):
     assert (await client.post(URL, json=TURN)).status_code == 200
 
@@ -332,3 +360,105 @@ async def test_one_turn_does_not_redact_with_another_turns_names(client, monkeyp
 
     assert "Sunil" not in str(sent[0])
     assert "Sunil" in str(sent[1])
+
+
+PRIVATE = {
+    "on file": ["Ramesh Gaikwad", "Ramesh", "Gaikwad", "Sunil", "Kavita", "Jadhav"],
+    "typed": [
+        "Vandana", "Kulkarni", "Mahesh", "9876543210", "ABCDE1234F", "12/03/1961", "IP/2026/4471", "Made-up Lane",
+        "someone@example.org", "1234 5678 9012", "020-25551234",
+    ],
+}
+MESSAGE = (
+    "My mother Vandana Kulkarni is held over the bill, call 9876543210. Ramesh is here too. "
+    "Address: 14 Made-up Lane, Pune"
+)
+DOCUMENT = (
+    "Patient Name: Vandana Kulkarni\nDOB: 12/03/1961\nAdmission no: IP/2026/4471\nPAN ABCDE1234F\n"
+    "Aadhaar 1234 5678 9012\nDr. Mahesh, 020-25551234, someone@example.org"
+)
+
+
+async def test_no_call_of_a_whole_turn_sends_private_details(client, db, monkeypatch, sent):
+    """Every kind of call: two decisions, a broken one, router, embedding, relevance and the claim check."""
+    log = IngestionLog(title="Made-up Rules", source_url="https://example.org/r", retrieved_on=date(2026, 12, 29))
+    db.add(log)
+    await db.flush()
+    quote = "A patient shall not be held back for unpaid made-up dues."
+    db.add(Chunk(
+        source_doc_id=log.job_id, chunk_level=3, chunk_text=f"[1] {quote}", heading="1", section_ref="1",
+        state_code="MH", document_type="regulation", in_force=True, embedding=[1.0] * 768, embedding_model="made-up",
+    ))
+    await db.commit()
+    both = {"en": "Ask Ramesh to show the card", "hi": "रमेश से कार्ड दिखाने को कहें"}
+    decisions = [
+        "not json about Ramesh Gaikwad",
+        json.dumps({"action": "search_sources", "query": "Ramesh Gaikwad held for unpaid dues"}),
+        json.dumps({
+            "action": "finish", "message": both, "steps": [{"when": "now", "text": both}],
+            "claims": [{"id": "n1", "kind": "right", "text": both, "passage": 1, "quote": quote}],
+        }),
+    ]
+    kinds = []
+
+    async def chat(**kwargs):
+        sent.append(kwargs["messages"])
+        system, last = kwargs["messages"][0], kwargs["messages"][-1]["content"]
+        if system["content"] == SYSTEM:
+            kinds.append("decision")
+            content = decisions.pop(0)
+        elif system["role"] == "system":
+            kinds.append("check")
+            content = "{}"
+        elif "score its relevance" in last:
+            kinds.append("relevance")
+            content = '[{"index": 0, "score": 0.9}]'
+        else:
+            kinds.append("router")
+            content = "{}"
+        choice = SimpleNamespace(message=SimpleNamespace(content=content), finish_reason="stop")
+        return SimpleNamespace(choices=[choice])
+
+    monkeypatch.setattr(llm_service.client.chat.completions, "create", chat)
+    case = {
+        "facts": {
+            "patient_name": "Ramesh Gaikwad", "user_name": "Sunil", "situation": "discharge_held", "state_code": "MH",
+            "hospital_name": "Sample Hospital", "hospital_type": "private", "fit_to_leave": "yes", "insurance": "none",
+        },
+        "timeline": [event(type="staff_reply", staff_name="Kavita Jadhav", text="Kavita said no to Sunil")],
+    }
+    body = {
+        **TURN, "message": MESSAGE, "document_text": DOCUMENT, "case": case,
+        "history": [{"role": "user", "text": "I am Sunil, my father is Ramesh"}],
+    }
+
+    events = lines(await client.post(URL, json=body))
+
+    assert events[-1] == {"type": "done", "reason": "complete"}
+    assert kinds == ["decision", "decision", "router", "relevance", "decision", "check"]
+    assert len(sent) == len(kinds) + 1  # and the embedding
+    everything = json.dumps(sent, ensure_ascii=False)
+    assert [p for group in PRIVATE.values() for p in group if p.lower() in everything.lower()] == []
+
+
+async def test_a_request_full_of_crafted_names_is_answered_quickly(client, monkeypatch, sent):
+    async def chat(**kwargs):
+        choice = SimpleNamespace(message=SimpleNamespace(content="not json"), finish_reason="stop")
+        return SimpleNamespace(choices=[choice])
+
+    monkeypatch.setattr(llm_service.client.chat.completions, "create", chat)
+    name = "a " * 99
+    body = {
+        **TURN, "message": "a " * 2000, "document_text": "a " * 4000,
+        "history": [{"role": "user", "text": "a " * 2000}] * 20,
+        "case": {
+            "facts": {"patient_name": name + "b", "user_name": name + "c", "state_code": "MH", "hospital_type": "private"},
+            "timeline": [event(staff_name=name + chr(100 + n), text="a " * 1000) for n in range(20)],
+        },
+    }
+
+    start = time.perf_counter()
+    response = await client.post(URL, json=body)
+
+    assert lines(response)[-1]["type"] == "done"
+    assert time.perf_counter() - start < 3
