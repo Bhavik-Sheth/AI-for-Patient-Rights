@@ -4,4 +4,6 @@
          to allow setting breakpoints, to provide hot reload, etc.
     -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- The backend on the developer's computer has no TLS (adb reverse tcp:8000 tcp:8000) -->
+    <application android:usesCleartextTraffic="true"/>
 </manifest>
