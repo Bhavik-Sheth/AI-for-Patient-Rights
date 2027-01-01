@@ -352,11 +352,18 @@ async def test_a_fact_the_user_did_not_write_is_not_saved(db, model, field):
     assert PLANTED not in json.dumps(events)
 
 
+@pytest.mark.parametrize("guess", [{"incident_at": "2026-12-30T10:00:00+05:30"}, {"bill_amount": 84000}])
+async def test_a_time_or_amount_the_user_did_not_give_is_not_guessed(db, model, guess):
+    model.decisions = [noted(**guess), {"action": "ask_user", "text": both("Which day?")}]
+
+    assert only(await turn(db, "It was yesterday, over 8,400 rupees"), "facts") == []
+
+
 async def test_facts_in_the_users_words_are_saved(db, model):
-    facts = {"hospital_name": "City Care", "relation": "son", "incident_at": "2026-12-30T10:00:00+05:30", "bill_amount": 84000}
+    facts = {"hospital_name": "City Care", "relation": "son", "incident_at": "Tuesday night", "bill_amount": 84000}
     model.decisions = [noted(**facts)]
 
-    events = await turn(db, "My father is in  city care over 84,000", facts={})
+    events = await turn(db, "My father is in  city care since tuesday night over ८४,०००", facts={})
 
     assert only(events, "facts")[0]["patch"] == facts
 

@@ -171,7 +171,7 @@ _PATTERNS = [
     )),
     # An address after its label, to the end of the line, sentence or JSON string
     ("ADDRESS", re.compile(
-        r"(?:\b(?:address|addr)\b(?:[ \t]+is\b|[ \t]*[:-])|\b(?:residing|resident|lives?|living|stays?|staying)[ \t]+(?:at|of)\b"
+        r"(?:\b(?:address|addr)\b(?:[ \t]+is\b|[ \t]*[:-])|\b(?:(?:residing|lives?|living|stays?|staying)[ \t]+at|resident[ \t]+of)\b"
         r"|\br/o\b|(?:पता|पत्ता)[ \t]*(?:[:-]|है))[ \t:-]*"
         r"(?P<v>[^\s\"][^\r\n\"]{2,200}?)(?=[ \t]{2}|[\r\n\"]|(?<=[^\W\d_]{3})\.(?:[ \t]|$)|[।;]|$)", re.IGNORECASE,
     )),

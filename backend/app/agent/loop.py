@@ -6,6 +6,7 @@ before it is shown, and builds the card, ladder, draft and timers.
 import asyncio
 import json
 import logging
+import re
 import time
 import uuid
 from collections.abc import AsyncIterator, Awaitable, Iterable, Sequence
@@ -164,8 +165,8 @@ _SUMMARIES = {
     ),
     "draft": LText(en="Wrote the complaint", hi="शिकायत लिखी"),
 }
-# Facts in free words. The model may only repeat what the user wrote: nothing else checks them, and they
-# go on the screen and into the complaint
+# Facts the model may only repeat as the user wrote them: nothing else checks them, and they go on the
+# screen and into the complaint. Left out, they are asked for or stay a visible blank
 _IN_THE_USERS_WORDS = ("city", "hospital_name", "patient_name", "user_name", "incident_at")
 _LONGEST_FACT = 100
 
@@ -305,15 +306,15 @@ class _Turn:
     def _may_save(self, field: str, value) -> bool:
         if field == "relation":
             return value.strip().lower() in outputs.RELATIONS
-        if field not in _IN_THE_USERS_WORDS:
-            return True  # a number or one of a few fixed values
-        if field == "incident_at" and _is_time(value):
-            return True
+        if field not in (*_IN_THE_USERS_WORDS, "bill_amount"):
+            return True  # one of a few fixed values
         said = [
             self.request.message, self.request.document_text,
             *(h.text for h in self.request.history if h.role == "user"),
             *(e.text for e in self.request.case.timeline),
         ]
+        if field == "bill_amount":
+            return any(float(value) in _numbers(text) for text in said if text)
         return len(value) <= _LONGEST_FACT and any(_plain(value) in _plain(text) for text in said if text)
 
     async def _ask(self, decision: AskUser) -> AsyncIterator[Event]:
@@ -530,12 +531,9 @@ def _plain(text: str) -> str:
     return " ".join(text.casefold().split())
 
 
-def _is_time(value: str) -> bool:
-    try:
-        datetime.fromisoformat(value)
-    except ValueError:
-        return False
-    return True
+def _numbers(text: str) -> set[float]:
+    """Every number in it, "84,000" and "८४०००" included."""
+    return {float(n) for n in re.findall(r"\d+(?:\.\d+)?", re.sub(r"(?<=\d),(?=\d)", "", text))}
 
 
 def _helplines(facts: Facts) -> list[str]:

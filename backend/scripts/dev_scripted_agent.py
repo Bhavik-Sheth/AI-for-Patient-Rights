@@ -5,6 +5,7 @@ Run from backend/: python scripts/dev_scripted_agent.py [--port 8000]
 Only the calls that would leave for Sarvam are replaced. The agent loop, redaction, search, claim check
 and database are the real ones. The script knows one story: a patient held over an unpaid bill.
 It makes a new database, arogyaone_test_scripted, each time it starts, and touches no other.
+It needs PostgreSQL but not MinIO, so photos of a case cannot be uploaded to it.
 """
 import argparse
 import asyncio
@@ -205,4 +206,4 @@ if __name__ == "__main__":
     from app.main import app
 
     print("ANSWERS ARE SCRIPTED. The source is a sample, not a real rule. Nothing is sent to a model.", flush=True)
-    uvicorn.run(app, host="127.0.0.1", port=args.port)
+    uvicorn.run(app, host="127.0.0.1", port=args.port, lifespan="off")  # the startup only makes MinIO buckets

@@ -203,6 +203,13 @@ class _Choice extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const size = Size(48, 56);
+    // In a browser the tap ends the typing but the text field keeps the focus,
+    // so a later tap on it would not start the typing again.
+    void press() {
+      FocusManager.instance.primaryFocus?.unfocus();
+      onPressed();
+    }
+
     return Semantics(
       selected: selected,
       child: selected
@@ -210,11 +217,11 @@ class _Choice extends StatelessWidget {
               style: FilledButton.styleFrom(minimumSize: size),
               icon: const Icon(Icons.check),
               label: Text(label),
-              onPressed: onPressed,
+              onPressed: press,
             )
           : OutlinedButton(
               style: OutlinedButton.styleFrom(minimumSize: size),
-              onPressed: onPressed,
+              onPressed: press,
               child: Text(label),
             ),
     );

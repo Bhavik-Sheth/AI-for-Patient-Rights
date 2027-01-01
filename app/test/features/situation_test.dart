@@ -162,6 +162,17 @@ void main() {
     );
     await tester.enterText(name, 'Sample Hospital');
     await count(option('q-state_code', 'MH'));
+    // In a browser, a field that keeps the focus after this tap cannot be typed
+    // in again.
+    expect(
+      tester
+          .widget<EditableText>(
+            find.descendant(of: name, matching: find.byType(EditableText)),
+          )
+          .focusNode
+          .hasFocus,
+      isFalse,
+    );
     await count(option('q-hospital_type', 'private'));
     await count(option('q-fit_to_leave', 'yes'));
     await count(option('q-insurance', 'none'));

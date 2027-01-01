@@ -323,6 +323,7 @@ def test_details_typed_in_a_sentence_are_redacted(secret, text):
     "The patient is still in ICU for 12 days",
     "No patient shall be detained. Patient Rights apply within 24 hours",
     "We asked them to address the complaint today",
+    "the lives of those entrusted to his care depend on his skill",
     "मेरे पिता को अस्पताल ने बिल के लिए रोक रखा है",
     "मेरे पिता अस्पताल में हैं और बिल 84000 रुपये है",
     "अस्पताल का नाम पता नहीं है",
