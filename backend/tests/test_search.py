@@ -322,7 +322,7 @@ async def test_wrong_vector_size_raises(monkeypatch):
 def test_client_makes_one_request_per_attempt():
     # The SDK's own retries would multiply the three attempts
     assert embedder.client.max_retries == 0
-    assert embedder.client.timeout == 30
+    assert embedder.client.timeout == 20
     assert str(embedder.client.base_url) == "https://api.sarvam.ai/v2/"
 
 
