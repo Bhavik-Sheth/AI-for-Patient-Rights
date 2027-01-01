@@ -62,6 +62,10 @@ Follow these steps to run the application locally.
    ```
    The backend API will be available at `http://localhost:8000`.
 
+6. **Official sources,** without which the agent confirms nothing: see [docs/HANDOVER.md](docs/HANDOVER.md#official-sources).
+
+To try the app without a Sarvam key, run `python scripts/dev_scripted_agent.py` instead of steps 4 to 6.
+
 ### 2. The legacy web app (optional)
 
 The React app in `frontend/` is legacy and is **not connected** to this backend: it signs in with Clerk, and the backend accepts only Supabase tokens, so its signed-in requests are refused. The Flutter app in `app/` replaces it. To look at the old screens:

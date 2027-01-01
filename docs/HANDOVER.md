@@ -1,33 +1,25 @@
-# Handover (31 December 2026)
+# Handover (1 January 2027)
 
 Scope of the demo: M1, M2, M3 and M7 (Hindi). M4 to M6 were cut.
 
-**The code on `main` was not tested or run after the final merge.** Run the backend and app tests first.
+**The agent loop works from end to end with a scripted model. It has never run with a real one:** nobody had a Sarvam key.
 
 ## Where things stand
 
-| Area | State | Last test run, before merging |
+| Area | State | Last test run |
 |---|---|---|
-| M1 secure backend | Done | 394 passed; after one later redaction fix, only the 179 redaction tests |
-| M2 official sources and search | Loader, search and corrected seeds done; never loaded and checked end to end (plan Task 7) | 408 passed; 139 affected tests after the last fix |
-| M3 app (`app/`) | Screens done against a recorded fake agent | 264 passed, before Hindi |
-| M7 Hindi | App done against the fake agent | 295 passed |
-| M3 backend: contract, claim checks, desk card, ladder, timers, `POST /agent`, case saving | Done | 476 passed (routes branch); 306 affected tests (claim checks) |
-| M3 backend: **the agent loop** | **Not on `main`** | never run as a whole |
-
-**`POST /api/v1/agent` on `main` is a stub: it returns no answer.** The app works only with the fake agent, which is its default.
+| Backend: M1, M2, M3 with the agent loop | Done, except live checks | All 874 tests pass |
+| App (`app/`), English and Hindi | Done | All 295 tests pass, `flutter analyze` is clean |
+| App against the backend | The main story (held over an unpaid bill) was walked in Chromium in both languages, with scripted answers | By hand, not an automated test |
+| Official sources | Download script done. 8 of the 10 files match the manifest | 42 passages cut; 14 of 14 questions find theirs by full text |
 
 ## Do these next
 
-1. **Finish the agent loop** (plan Task 6). Unfinished, unreviewed work is on branch `m3-agent-loop-wip`, with tests in `backend/tests/test_agent_loop.py`. Plan: [m3-agent-backend](superpowers/plans/2026-12-31-m3-agent-backend.md). It must also:
-   - close the gaps under "Known gaps on `main`" below (the branch touches these files, but nothing there is verified);
-   - run every model-written text through the claim check, and pass the request's names to every model call;
-   - write server text in Hindi when `language=hi`; the draft templates in `agent/outputs.py` are English only.
-2. **Scripted backend** (Task 7), to try the app against the backend without a model key. Not started.
-3. **Script to download the sources** (`backend/scripts/fetch_sources.py`). Not started.
-4. **Load the sources and check search** ([M2 plan](superpowers/plans/2026-12-31-m2-official-sources.md), Task 7).
-5. **Run the app against the real backend** ([app plan](superpowers/plans/2026-12-31-m3-flutter-app.md), Task 10), then on a phone (Task 11).
-6. **Review and demo run.** No review of the whole merged code has been done, and the app's integration and Hindi commits were not reviewed.
+1. **Get a Sarvam key and run the live checks** ([M3 plan](superpowers/plans/2026-12-31-m3-agent-backend.md), Task 8). JSON replies, Hindi and speed are all untried. Nothing else shows whether the model follows the prompt.
+2. **Decide about two source files** that can never match their hash (see [Official sources](#official-sources)). Until then a new setup has no 72-hour rule for medical records.
+3. **Load the sources with the key** and check search with real vectors ([M2 plan](superpowers/plans/2026-12-31-m2-official-sources.md), Task 7 step 2). `eval_search.py` is not written.
+4. **Open every source link once** and compare the quote with the page (Task 7 step 3).
+5. **Run the app on a phone** ([app plan](superpowers/plans/2026-12-31-m3-flutter-app.md), Task 11).
 
 ## Setup
 
@@ -45,17 +37,30 @@ Follow the [README](../README.md#quickstart). Use a new, empty database.
 
 `backend/scripts/smoke_sarvam.py` checks the model connection. Sarvam tool calling and Hindi have never been tried live.
 
-### Official sources
-
-The downloaded files are not in git. Ask Bhavik for them, or download each from its `url` in `backend/sources/manifest.json`, and save it as `backend/sources/files/<file>` (the `file` value). The loader checks each `sha256`, so a re-downloaded web page may not match.
+### Without a key: scripted answers
 
 ```bash
 cd backend
-python scripts/load_sources.py --check   # no database or key needed
-python scripts/load_sources.py
+python scripts/dev_scripted_agent.py   # add --port if 8000 is taken
 ```
 
-The two IRDAI files were never fetched: save them from a browser.
+It needs PostgreSQL, but no Sarvam key and no MinIO. It replaces only the calls that would leave for Sarvam, and knows only the main story. Each start drops and makes again one database, `arogyaone_test_scripted`.
+
+### Official sources
+
+The files are not in git.
+
+```bash
+cd backend
+python scripts/fetch_sources.py        # no database or key needed
+python scripts/load_sources.py --check # the same; prints every passage
+python scripts/load_sources.py         # needs the database and the Sarvam key
+```
+
+- **`nmc-ethics-2002` and `mh-charity-faq` always fail their hash check:** both pages contain a visitor counter. Their listed passages can still be cut from today's pages. Ask Bhavik for the original files, or decide to check the hash of the passages instead of the page. The hash was left alone because it guards legal text.
+- The two IRDAI files were never fetched and are not in the manifest: save them from a browser.
+- **Each source in the manifest must say `in_force`.** Only `true` lets a claim cite it. Before each demo, check whether the 2026 Act is in force: it would repeal the rules the main story rests on.
+- A database loaded before this change must be loaded again, or no claim can pass.
 
 ### App
 
@@ -64,14 +69,14 @@ cd app
 flutter run -d web-server --web-hostname localhost --web-port 5555 --dart-define=AGENT=fake
 ```
 
-Always use port 5555. To use the real backend: `--dart-define=AGENT=http`, plus `API_URL` if it is not `http://localhost:8000/api/v1`. Sign-in also needs `SUPABASE_URL` and `SUPABASE_KEY` (anon key).
+Needs Flutter 3.50.4 (Dart 3.14.4). Always use port 5555. To use the real backend: `--dart-define=AGENT=http`, plus `API_URL` if it is not `http://localhost:8000/api/v1`. Sign-in also needs `SUPABASE_URL` and `SUPABASE_KEY` (anon key).
 
-## Known gaps on `main`
+## Known gaps
 
-- Nothing sets `chunks.in_force`, so the claim check would reject every claim.
-- A guest can stall the server by sending very many names, because redaction builds a pattern for each name part. It matters once the loop calls a model.
-- `routers/agent.py`: the database session is closed before the streamed turn runs.
-- Redaction does not catch free-typed names, PAN, landlines, addresses, dates of birth or admission numbers.
+- **The claim check relies on a model.** Code checks that the source is stored, in force and fits the case, and that the quote is real. Whether the quote supports the statement is the model's judgement. As a backstop, code removes uncited texts that use words such as "right to", "entitled" or "within 24 hours"; other wordings depend on the model.
+- **The model can misread a fixed choice,** such as the kind of hospital, and then it is not asked. Names, places, times and amounts are saved only if the user wrote them.
+- **Redaction still misses some names:** ones typed in lower case or in a sentence it does not know, and an address with no label. The consent text says a typed name may still be sent.
+- An amount in words ("1.5 lakh") stays blank in the complaint.
 - App: saved cases are not tied to an account. After signing out without removing them, the next account on the device can upload them.
 - App: nothing starts a second case.
 - Case files have no delete route and no limit per account.
@@ -81,6 +86,8 @@ Always use port 5555. To use the real backend: `--dart-define=AGENT=http`, plus 
 
 - Voice input, read aloud, timer expiry, notifications, share and download, anything on a phone.
 - The mic consent and escalation-link changes, in a browser.
+- The uncited-statement backstop and redaction against real messages: all examples so far are made up.
+- Photos of a case and sign-in, in the browser walk.
 - Android build: likely to fail until Task 11 (desugaring, compileSdk 37, permissions).
 - Hindi wording: no native speaker has read it. See [hindi-review](hindi-review.md).
 

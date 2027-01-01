@@ -30,4 +30,13 @@ These are what the demo shows as rights. Most Hindi predates this work; only `hi
 - Ladder rungs `r1` to `r4`: who, how and when to move up.
 - Unconfirmed: मैं किसी स्रोत से इसकी पुष्टि नहीं कर सका, इसलिए अंदाज़ा नहीं लगाऊँगा।
 
-The real backend's own Hindi (desk card and ladder in `outputs.py`) needs the same check.
+### Written by the backend
+
+| Where | What to check |
+|---|---|
+| `backend/app/agent/outputs.py`: `_DRAFTS`, `_LETTER` | The complaint letter. It goes to the hospital in the user's name. |
+| The same file: `RELATIONS` | Some relations give two words ("दादा/नाना"), as English does not say which side. |
+| The same file: desk card, ladder and timers | "हम उसे अलग से चुकाएँगे" commits the family to pay. |
+| `backend/app/agent/loop.py`: `_PARTIAL`, `_LEFT_OUT`, `_TELL_MORE`, `_TOPICS`, `_SUMMARIES` | Must not sound like confirmation. |
+| `backend/app/agent/facts.py` | The questions. |
+| `backend/app/agent/verify.py`: `_LEGAL_WORDS` | Hindi words that state a right or a time limit. Which are missing? |
