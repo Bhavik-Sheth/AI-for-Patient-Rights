@@ -8,18 +8,19 @@ Scope of the demo: M1, M2, M3 and M7 (Hindi). M4 to M6 were cut.
 
 | Area | State | Last test run |
 |---|---|---|
-| Backend: M1, M2, M3 with the agent loop | Done, except live checks | All 874 tests pass |
-| App (`app/`), English and Hindi | Done | All 295 tests pass, `flutter analyze` is clean |
+| Backend: M1, M2, M3 with the agent loop | Done, except live checks | All 886 tests pass |
+| App (`app/`), English and Hindi | Done | All 297 tests pass, `flutter analyze` is clean |
+| Android | Builds and runs | The main story on an emulator, with scripted answers; no real phone yet |
 | App against the backend | The main story (held over an unpaid bill) was walked in Chromium in both languages, with scripted answers | By hand, not an automated test |
-| Official sources | Download script done. 8 of the 10 files match the manifest | 42 passages cut; 14 of 14 questions find theirs by full text |
+| Official sources | All 10 files match the manifest on Bhavik's machine | 16 of 16 questions find theirs by full text |
 
 ## Do these next
 
 1. **Get a Sarvam key and run the live checks** ([M3 plan](superpowers/plans/2026-12-31-m3-agent-backend.md), Task 8). JSON replies, Hindi and speed are all untried. Nothing else shows whether the model follows the prompt.
-2. **Decide about two source files** that can never match their hash (see [Official sources](#official-sources)). Until then a new setup has no 72-hour rule for medical records.
-3. **Load the sources with the key** and check search with real vectors ([M2 plan](superpowers/plans/2026-12-31-m2-official-sources.md), Task 7 step 2). `eval_search.py` is not written.
-4. **Open every source link once** and compare the quote with the page (Task 7 step 3).
-5. **Run the app on a phone** ([app plan](superpowers/plans/2026-12-31-m3-flutter-app.md), Task 11).
+2. **Load the sources with the key** and check search with real vectors: `python scripts/load_sources.py`, then `python scripts/eval_search.py`.
+3. `python scripts/check_agent_live.py`, then with `--turns`. Compare each quote it prints with the official page.
+4. **Open every source link once** and compare the quote with the page ([M2 plan](superpowers/plans/2026-12-31-m2-official-sources.md), Task 7 step 3).
+5. **Run the app on a real phone** ([app plan](superpowers/plans/2026-12-31-m3-flutter-app.md), Task 11 step 3).
 
 ## Setup
 
@@ -57,7 +58,7 @@ python scripts/load_sources.py --check # the same; prints every passage
 python scripts/load_sources.py         # needs the database and the Sarvam key
 ```
 
-- **`nmc-ethics-2002` and `mh-charity-faq` always fail their hash check:** both pages contain a visitor counter. Their listed passages can still be cut from today's pages. Ask Bhavik for the original files, or decide to check the hash of the passages instead of the page. The hash was left alone because it guards legal text.
+- **`nmc-ethics-2002` and `mh-charity-faq` cannot be downloaded again:** both pages contain a visitor counter, so today's page fails its hash check. Bhavik has the original files; copy them into `sources/files/`.
 - The two IRDAI files were never fetched and are not in the manifest: save them from a browser.
 - **Each source in the manifest must say `in_force`.** Only `true` lets a claim cite it. Before each demo, check whether the 2026 Act is in force: it would repeal the rules the main story rests on.
 - A database loaded before this change must be loaded again, or no claim can pass.
@@ -70,6 +71,15 @@ flutter run -d web-server --web-hostname localhost --web-port 5555 --dart-define
 ```
 
 Needs Flutter 3.50.4 (Dart 3.14.4). Always use port 5555. To use the real backend: `--dart-define=AGENT=http`, plus `API_URL` if it is not `http://localhost:8000/api/v1`. Sign-in also needs `SUPABASE_URL` and `SUPABASE_KEY` (anon key).
+
+On an Android phone or emulator:
+
+```bash
+adb reverse tcp:8000 tcp:8000   # the phone's localhost:8000 is then this computer's
+flutter run --dart-define=AGENT=http
+```
+
+Only debug builds may use plain HTTP. The build uses NDK 30 (`app/android/app/build.gradle.kts`).
 
 ## Known gaps
 
@@ -84,11 +94,11 @@ Needs Flutter 3.50.4 (Dart 3.14.4). Always use port 5555. To use the real backen
 
 ## Not checked
 
-- Voice input, read aloud, timer expiry, notifications, share and download, anything on a phone.
+- Voice input and read aloud by ear, share, calling a number, the camera: anything on a real phone.
+- A timer notice can be up to an hour late: Android does not allow exact alarms by default.
 - The mic consent and escalation-link changes, in a browser.
 - The uncited-statement backstop and redaction against real messages: all examples so far are made up.
 - Photos of a case and sign-in, in the browser walk.
-- Android build: likely to fail until Task 11 (desugaring, compileSdk 37, permissions).
 - Hindi wording: no native speaker has read it. See [hindi-review](hindi-review.md).
 
 ## Before real users
