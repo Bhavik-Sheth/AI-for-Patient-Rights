@@ -51,7 +51,7 @@ async def main() -> int:
                 print(f"MISS  {q['id']}: {q['question']}")
                 continue
             chunk = chunks[rank - 1]
-            print(f"#{rank}    {q['id']}: {q['question']}\n      {chunk.quote}\n      {chunk.source_url}")
+            print(f"#{rank}    {q['id']}: {q['question']}\n      {chunk.quote}\n      {chunk.url}")
 
         # Misleading cases: the Maharashtra private-hospital rule on detention must not be offered
         wrongly_offered = 0

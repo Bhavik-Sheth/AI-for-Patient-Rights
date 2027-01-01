@@ -8,10 +8,13 @@ from pathlib import Path
 
 import pytest
 
+from app.config import settings
+
 from app.services.ingestion.embedder import EmbeddingError, embedder
 from app.services.ingestion.source_loader import SourceError, extract, load_manifest, load_source
 from app.services.llm_service import LLMUnavailable, llm_service
 from app.services.retrieval.retrieval_service import retrieval_service
+from scripts import eval_search
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 FILES = BACKEND_DIR / "sources" / "files"
@@ -92,3 +95,12 @@ async def test_no_passage_claims_a_right_to_an_itemised_bill(loaded):
     chunks = await found(loaded, "Must they give me an itemised bill?", "MH", "private")
 
     assert not any("itemised" in c.chunk_text.lower() or "itemized" in c.chunk_text.lower() for c in chunks)
+
+
+async def test_the_evaluation_script_prints_each_hit_with_its_link(loaded, monkeypatch, capsys):
+    monkeypatch.setattr(settings, "SARVAM_API_KEY", "fake")
+
+    await eval_search.main()
+
+    printed = capsys.readouterr().out
+    assert "#1    " in printed and SOURCES[ASKED[0]["source"]].url in printed

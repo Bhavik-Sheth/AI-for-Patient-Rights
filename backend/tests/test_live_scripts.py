@@ -5,8 +5,10 @@ from types import SimpleNamespace
 import pytest
 
 from app.agent.facts import missing_questions
+from app.config import settings
+from app.services.ingestion.embedder import embedder
 from app.services.llm_service import llm_service
-from scripts import check_agent_live, eval_search
+from scripts import check_agent_live, dev_scripted_agent, eval_search
 
 CASES = check_agent_live.load_cases()
 UPDATE = {"action": "update_case", "facts": {"situation": "discharge_held"}}
@@ -81,3 +83,44 @@ def test_a_passage_is_ranked_by_source_and_section():
 
     assert eval_search.rank_of(chunks, "B", "2") == 2
     assert eval_search.rank_of(chunks, "A", "2") is None
+
+
+async def test_whole_turns_are_printed_with_their_claims(db, monkeypatch, capsys):
+    monkeypatch.setattr(dev_scripted_agent, "CALL_SECONDS", 0)
+    monkeypatch.setattr(llm_service, "client", SimpleNamespace(
+        chat=SimpleNamespace(completions=SimpleNamespace(create=dev_scripted_agent.chat))
+    ))
+    monkeypatch.setattr(embedder, "client", SimpleNamespace(
+        embeddings=SimpleNamespace(create=dev_scripted_agent.embed)
+    ))
+    await dev_scripted_agent.add_sample(db)
+
+    assert await check_agent_live.turns(CASES["turns"][:1]) == 0
+
+    printed = capsys.readouterr().out
+    assert "CLAIM " in printed and "https://example.org/sample-source" in printed and "done " in printed
+
+
+async def test_the_search_evaluation_reports_ranks_and_misses(db, monkeypatch, capsys):
+    """Nothing is loaded here, so every question is a miss."""
+    monkeypatch.setattr(settings, "SARVAM_API_KEY", "fake")
+    monkeypatch.setattr(llm_service, "client", SimpleNamespace(
+        chat=SimpleNamespace(completions=SimpleNamespace(create=dev_scripted_agent.chat))
+    ))
+    monkeypatch.setattr(embedder, "client", SimpleNamespace(
+        embeddings=SimpleNamespace(create=dev_scripted_agent.embed)
+    ))
+    await dev_scripted_agent.add_sample(db)
+
+    assert await eval_search.main() == 1
+
+    printed = capsys.readouterr().out
+    assert "MISS  1:" in printed and "in the top 3" in printed and "PASS  11-M" in printed
+
+
+async def test_the_comparison_passes_when_json_mode_is_valid_often_enough(model, monkeypatch, capsys):
+    monkeypatch.setattr(check_agent_live, "LEAST_VALID", 2)
+
+    assert await check_agent_live.compare(CASES["choose"][:2]) == 0
+
+    assert "json   valid 2/2  right 2/2" in capsys.readouterr().out
