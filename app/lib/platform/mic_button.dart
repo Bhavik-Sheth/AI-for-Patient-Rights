@@ -59,7 +59,8 @@ class _MicButtonState extends State<MicButton> {
   }
 
   Future<void> _check() async {
-    final available = await _voice.available();
+    // The system's question waits for a tap, so until then the button shows.
+    final available = await _voice.wouldAsk() || await _voice.available();
     if (mounted) setState(() => _available = available);
   }
 

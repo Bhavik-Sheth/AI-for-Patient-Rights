@@ -14,8 +14,12 @@ class FakeVoice implements VoiceInput {
   bool works = true;
   bool stopped = false;
   var checks = 0;
+  bool asks = false;
   String? language;
   StreamController<String>? words;
+
+  @override
+  Future<bool> wouldAsk() async => asks;
 
   @override
   Future<bool> available() async {
@@ -66,6 +70,11 @@ class FakeRecogniser extends SpeechToTextPlatform
 
   @override
   Future<void> cancel() async {}
+
+  bool allowed = false;
+
+  @override
+  Future<bool> hasPermission() async => allowed;
 
   void hear(String words, {bool last = false}) => onTextRecognition!(
     jsonEncode({
@@ -155,6 +164,19 @@ void main() {
     expect(voice.words, isNull);
 
     agrees = true;
+    await tester.tap(mic);
+    await tester.pump();
+    await say(tester, 'we are held');
+    expect(box.text, 'we are held');
+  });
+
+  testWidgets('a phone that has not allowed the microphone is not asked yet', (
+    tester,
+  ) async {
+    voice.asks = true;
+    await pump(tester);
+    // Checking would bring up the system's question before any tap.
+    expect(voice.checks, 0);
     await tester.tap(mic);
     await tester.pump();
     await say(tester, 'we are held');
@@ -283,6 +305,12 @@ void main() {
     test('is not available where there is no recogniser', () async {
       recogniser.works = false;
       expect(await input.available(), isFalse);
+    });
+
+    test('knows that a check would ask for the microphone', () async {
+      expect(await input.wouldAsk(), isTrue);
+      recogniser.allowed = true;
+      expect(await input.wouldAsk(), isFalse);
     });
 
     test('passes on the words until the recogniser is done', () async {

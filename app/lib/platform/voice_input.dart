@@ -3,11 +3,16 @@ library;
 
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
 abstract class VoiceInput {
   /// False where there is no speech recognition or no microphone to use.
   Future<bool> available();
+
+  /// True if calling [available] now would bring up the system's question
+  /// about the microphone.
+  Future<bool> wouldAsk();
 
   /// The words heard so far, each event replacing the last. [lang] is `en` or
   /// `hi`. Ends when listening ends.
@@ -37,6 +42,17 @@ class SpeechVoiceInput implements VoiceInput {
   final SpeechToText _speech;
   StreamController<String>? _words;
   var _micRefused = false;
+
+  @override
+  Future<bool> wouldAsk() async {
+    // A browser asks only when it starts to listen.
+    if (kIsWeb) return false;
+    try {
+      return !await _speech.hasPermission;
+    } catch (_) {
+      return false;
+    }
+  }
 
   @override
   Future<bool> available() async {
