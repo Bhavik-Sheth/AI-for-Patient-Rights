@@ -21,7 +21,7 @@ from app.services.llm_service import LLMUnavailable, llm_service
 
 logger = logging.getLogger(__name__)
 
-_NOT_CITABLE = ("case_law", "web_scraped")
+NOT_CITABLE = ("case_law", "web_scraped")
 _MIN_QUOTE = 20
 _QUOTE_MARKS = str.maketrans({**dict.fromkeys("‘’‚‛′`´", "'"), **dict.fromkeys("“”„‟«»″", '"')})
 
@@ -178,7 +178,7 @@ def _ground(rows: dict, chunk_id: str, quote: str, facts: Facts) -> tuple[str, s
     citable = (
         chunk.in_force is True
         and chunk.chunk_level == 3  # the levels above are summaries, not the source's words
-        and chunk.document_type not in _NOT_CITABLE
+        and chunk.document_type not in NOT_CITABLE
         and log.source_url and log.title and log.retrieved_on
     )
     fits = (

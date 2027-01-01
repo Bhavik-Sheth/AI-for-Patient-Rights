@@ -38,6 +38,9 @@ class ScoredChunk:
     page: int | None = None
     effective_date: datetime | None = None
     retrieved_on: date | None = None
+    # Whether a claim may cite it, and for which kinds of hospital (None: all)
+    in_force: bool | None = None
+    applies_to: list[str] | None = None
 
 
 async def _search(
@@ -80,6 +83,8 @@ async def _search(
             page=chunk.page,
             effective_date=chunk.effective_date,
             retrieved_on=source.retrieved_on if source else None,
+            in_force=chunk.in_force,
+            applies_to=chunk.applies_to,
         )
         for chunk, source, score in result
     ]

@@ -171,6 +171,7 @@ async def load_source(db: AsyncSession, source: Source, files_dir: str | Path) -
             page=passage.page, applies_to=source.applies_to, source_law=source.title,
             section_ref=passage.ref, state_code=source.state_code, topic_tags=passage.tags,
             document_type=source.document_type, effective_date=effective_date,
+            in_force=True,  # the manifest lists nothing that is not
             embedding=vector, embedding_model=settings.SARVAM_EMBEDDING_MODEL,
         )
         for (passage, chunk_text), vector in zip(rows, vectors)

@@ -9,6 +9,7 @@ from sqlalchemy import func, select
 from app.agent import limits
 from app.agent.contract import DoneEvent, StatusEvent
 from app.config import Settings
+from app.database import engine
 from app.main import app
 from app.models.db import Base
 from app.services.ingestion.embedder import embedder
@@ -24,6 +25,15 @@ class Clock:
 
     def __call__(self) -> float:
         return self.now
+
+
+@pytest.fixture(autouse=True)
+def model(monkeypatch):
+    """A model that only asks something back."""
+    async def complete(messages, system_prompt="", **kwargs):
+        return '{"action": "ask_user", "text": {"en": "What happened?", "hi": "क्या हुआ?"}}'
+
+    monkeypatch.setattr(llm_service, "complete", complete)
 
 
 @pytest.fixture(autouse=True)
@@ -52,7 +62,7 @@ async def test_a_turn_streams_ndjson_and_ends_with_done(client):
     assert r.headers["cache-control"] == "no-store"
     events = lines(r)
     assert events[0]["type"] == "status"
-    assert events[-1] == {"type": "done", "reason": "complete"}
+    assert events[-1] == {"type": "done", "reason": "needs_answer"}
 
 
 @pytest.mark.parametrize("consent", [{"consent": False}, {}])
@@ -230,6 +240,26 @@ async def test_failure_in_the_turn_ends_the_stream_cleanly_and_is_not_logged(cli
     assert SECRET not in caplog.text
 
 
+@pytest.mark.parametrize("ending", ["complete", "failure"])
+async def test_the_turn_has_a_database_session_that_is_closed_after_it(client, monkeypatch, ending):
+    before = engine.pool.checkedout()
+    during = []
+
+    async def turn(request, db):
+        await db.scalar(select(1))
+        during.append(engine.pool.checkedout())
+        if ending == "failure":
+            raise ValueError
+        yield DoneEvent(reason="complete")
+
+    monkeypatch.setattr("app.routers.agent.run_turn", turn)
+
+    assert (await client.post(URL, json=TURN)).status_code == 200
+
+    assert during == [before + 1]
+    assert engine.pool.checkedout() == before
+
+
 async def test_guest_turn_stores_nothing(client, db):
     assert (await client.post(URL, json=TURN)).status_code == 200
 
@@ -251,6 +281,7 @@ async def test_the_app_origin_gets_a_cors_header(client, origin):
 def sent(monkeypatch) -> list:
     """Everything that would leave for the chat or embedding model."""
     sent = []
+    monkeypatch.delattr(llm_service, "complete")  # the real method again
 
     async def chat(**kwargs):
         sent.append(kwargs["messages"])

@@ -48,8 +48,9 @@ class RetrievalService:
         db: AsyncSession,
         names: Sequence[str] = (),
         hospital_type: str | None = None,
+        allow_web: bool = True,
     ) -> RetrievalResult:
-        """Full Phase 5 retrieval pipeline."""
+        """Full Phase 5 retrieval pipeline. Without allow_web, only stored passages are returned."""
         try:
             # Step 1: Router classification
             router_output = await query_router.classify(query, state_code, names=names)
@@ -84,7 +85,7 @@ class RetrievalService:
             top = merged[:settings.CONTEXT_TOP_N]
 
             # Step 5: CRAG scoring
-            crag_result = await crag.score(query, top, names=names)
+            crag_result = await crag.score(query, top, names=names, allow_web=allow_web)
 
             # Step 6: Wiki retrieval
             wiki_entries = []
@@ -101,7 +102,8 @@ class RetrievalService:
             )
 
         except Exception as e:
-            logger.error(f"Full retrieval pipeline failed: {e}", exc_info=True)
+            # Type only: the message can repeat a model's reply
+            logger.error(f"Full retrieval pipeline failed: {type(e).__name__}")
             return RetrievalResult()
 
     @staticmethod

@@ -157,5 +157,6 @@ async def test_router_reply_is_not_logged(db, monkeypatch, caplog):
 
     await retrieval_service.retrieve_full(query="q", state_code="MH", db=db)
 
-    assert "stop after the router" in caplog.text  # the pipeline got past the router
+    assert "RuntimeError" in caplog.text  # the pipeline got past the router
+    assert "stop after the router" not in caplog.text  # an error can repeat what the user typed
     assert "Ravi Kumar" not in caplog.text and "9876543210" not in caplog.text

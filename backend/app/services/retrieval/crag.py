@@ -39,7 +39,7 @@ class CRAGResult:
 
 class CRAG:
     async def score(
-        self, query: str, candidates: list[ScoredChunk], names: Sequence[str] = ()
+        self, query: str, candidates: list[ScoredChunk], names: Sequence[str] = (), allow_web: bool = True
     ) -> CRAGResult:
         """Score candidates and filter by ACCEPT/UNCERTAIN/REJECT thresholds."""
         if not candidates:
@@ -83,7 +83,7 @@ class CRAG:
             # REJECT: discard
 
         # Attempt Firecrawl fallback for UNCERTAIN chunks
-        if uncertain_indices:
+        if uncertain_indices and allow_web:
             web_chunks = await self._firecrawl_fallback(query, names)
             accepted.extend(web_chunks)
 
